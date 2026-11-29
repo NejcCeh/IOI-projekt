@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="sl">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta
+      name="description"
+      content="Interaktivno raziskovanje olimpijskih nastopov, medalj, športov, športnikov in BDP."
+    >
+    <title>Olimpijske igre skozi podatke</title>
+    <link rel="stylesheet" href="styles.css">
+    <script defer src="olympics-data.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <header class="hero">
+      <div class="hero-inner">
+        <p class="eyebrow">INTERAKTIVNA VIZUALIZACIJA</p>
+        <h1>Olimpijske igre<br><span>skozi podatke</span></h1>
+        <p class="hero-copy">
+          Od prvih modernih iger do Ria 2016: razišči, kako so se skozi čas
+          spreminjali športniki, države, discipline in medalje.
+        </p>
+        <a class="scroll-link" href="#raziskovanje">Razišči podatke <span aria-hidden="true">↓</span></a>
+        <div class="hero-stamp" aria-hidden="true">
+          <span>OD</span>
+          <strong id="hero-first-year">1896</strong>
+          <span>DO</span>
+          <strong id="hero-last-year">2016</strong>
+        </div>
+      </div>
+      <div class="hero-decoration" aria-hidden="true">
+        <span class="ring ring-blue"></span>
+        <span class="ring ring-yellow"></span>
+        <span class="ring ring-black"></span>
+        <span class="ring ring-green"></span>
+        <span class="ring ring-red"></span>
+      </div>
+    </header>
+
+    <main id="raziskovanje">
+      <section class="intro section-wrap">
+        <div>
+          <p class="eyebrow eyebrow-dark">OLIMPIJSKI ARHIV</p>
+          <h2>Več kot stoletje<br>športnih zgodb.</h2>
+        </div>
+        <p>
+          Zbirka beleži nastope posameznih športnikov na poletnih in zimskih
+          olimpijskih igrah. Povezali smo jo s šifrantoma držav in z
+          zgodovinskimi podatki o bruto domačem proizvodu (BDP), da lahko
+          primerjamo športne in gospodarske trende.
+        </p>
+      </section>
+
+      <section class="dashboard section-wrap" aria-labelledby="dashboard-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow eyebrow-dark">RAZIŠČI PODATKE</p>
+            <h2 id="dashboard-title">Olimpijski pregled</h2>
+          </div>
+          <p class="section-note">Izberi obdobje in sezono za prilagoditev grafov.</p>
+        </div>
+
+        <div class="filters" aria-label="Filtri prikaza">
+          <label>
+            <span>Sezona</span>
+            <select id="season-filter">
+              <option value="All">Vse sezone</option>
+              <option value="Summer">Poletne</option>
+              <option value="Winter">Zimske</option>
+            </select>
+          </label>
+          <label>
+            <span>Leto iger</span>
+            <select id="year-filter">
+              <option value="All">Vsa leta</option>
+            </select>
+          </label>
+          <p id="filter-summary" class="filter-summary" aria-live="polite"></p>
+        </div>
+
+        <div class="stats-grid" aria-label="Ključni kazalniki">
+          <article class="stat-card">
+            <span class="stat-label">Udeležbe športnikov</span>
+            <strong id="stat-participants">—</strong>
+            <span class="stat-detail">edinstveni športniki na posameznih igrah</span>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">Zabeleženi medaljisti</span>
+            <strong id="stat-medalists">—</strong>
+            <span class="stat-detail">nastopi športnikov z medaljo</span>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">Športne discipline</span>
+            <strong id="stat-sports">—</strong>
+            <span class="stat-detail">različni športi v izbranem obdobju</span>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">Države na stopničkah</span>
+            <strong id="stat-countries">—</strong>
+            <span class="stat-detail">različne regije z osvojeno medaljo</span>
+          </article>
+        </div>
+
+        <div class="charts-grid">
+          <article class="chart-card chart-card-wide">
+            <div class="chart-heading">
+              <div>
+                <p class="chart-kicker">SODELOVANJE SKOZI ČAS</p>
+                <h3>Število športnikov na igrah</h3>
+              </div>
+              <span class="chart-unit">unikatni športniki / izdaja</span>
+            </div>
+            <div id="participation-chart" class="chart" role="img" aria-label="Črtni graf števila športnikov skozi olimpijske igre"></div>
+            <p class="chart-footnote">Trend prikazuje vsa leta izbrane sezone; izbrano leto je označeno.</p>
+          </article>
+
+          <article class="chart-card">
+            <div class="chart-heading">
+              <div>
+                <p class="chart-kicker">ZASTOPANOST SPOLOV</p>
+                <h3>Kdo nastopa na igrah?</h3>
+              </div>
+            </div>
+            <div id="gender-chart" class="chart" role="img" aria-label="Krožni graf zastopanosti športnic in športnikov"></div>
+            <p class="chart-footnote">Deleži temeljijo na številu različnih športnikov v izbranih izdajah.</p>
+          </article>
+
+          <article class="chart-card">
+            <div class="chart-heading">
+              <div>
+                <p class="chart-kicker">OLIMPIJSKI PODIJI</p>
+                <h3>Medalje po državah</h3>
+              </div>
+            </div>
+            <div id="country-chart" class="chart" role="img" aria-label="Primerjava medalj po državah"></div>
+            <div class="legend">
+              <span><i class="legend-gold"></i>Zlata</span>
+              <span><i class="legend-silver"></i>Srebrna</span>
+              <span><i class="legend-bronze"></i>Bronasta</span>
+            </div>
+            <p class="chart-footnote">Medalje so ocenjene po unikatni kombinaciji NOC, discipline, dogodka in vrste medalje, da se ekipne medalje ne štejejo za vsakega člana posebej.</p>
+          </article>
+
+          <article class="chart-card">
+            <div class="chart-heading">
+              <div>
+                <p class="chart-kicker">DISCIPLINE</p>
+                <h3>Medalje po športih</h3>
+              </div>
+            </div>
+            <div id="sport-chart" class="chart" role="img" aria-label="Stolpčni prikaz medalj po športih"></div>
+            <p class="chart-footnote">Prikazanih je deset športov z največ medaljnimi dosežki v izbranem obdobju.</p>
+          </article>
+
+          <article class="chart-card">
+            <div class="chart-heading">
+              <div>
+                <p class="chart-kicker">STAROST ŠPORTNIKOV</p>
+                <h3>Starostna porazdelitev</h3>
+              </div>
+            </div>
+            <div id="age-chart" class="chart" role="img" aria-label="Histogram starostnih skupin športnikov"></div>
+            <p class="chart-footnote">Starost ob nastopu; zapisi brez podatka o starosti so izključeni.</p>
+          </article>
+
+          <article class="chart-card chart-card-wide">
+            <div class="chart-heading">
+              <div>
+                <p class="chart-kicker">ŠPORT IN GOSPODARSTVO</p>
+                <h3>Medalje in BDP držav</h3>
+              </div>
+              <span class="chart-unit">BDP v tekočih USD · logaritemska os</span>
+            </div>
+            <div id="gdp-chart" class="chart" role="img" aria-label="Razsevni graf medalj in bruto domačega proizvoda držav"></div>
+            <p class="chart-footnote">Primerjava uporablja BDP v tekočih ameriških dolarjih za leto izbrane izdaje. Če so izbrana vsa leta, je prikazana zadnja izdaja v zbirki (2016). BDP ni preračunan na prebivalca ali inflacijo, povezava pa ne pomeni vzročnosti.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="data-notes">
+        <div class="section-wrap notes-inner">
+          <div>
+            <p class="eyebrow">PODATKI IN MOŽNOSTI</p>
+            <h2>Kaj lahko<br>še odkrijemo?</h2>
+          </div>
+          <div class="notes-content">
+            <p>
+              <strong>V zbirki:</strong> 271.116 zapisov nastopov športnikov,
+              starost, spol, višina, teža, država oziroma NOC, šport, disciplina,
+              kraj in leto iger ter osvojena medalja. Dodatni datoteki vsebujeta
+              povezavo kod NOC z regijami in BDP držav med letoma 1960 in 2025.
+            </p>
+            <p>
+              <strong>Nadaljnje raziskave:</strong> razvoj vključevanja žensk,
+              starost in telesne značilnosti po športih, države z največ medaljami
+              glede na obdobje, rast in upad disciplin ter povezava med
+              gospodarsko velikostjo države in olimpijskimi dosežki.
+            </p>
+            <p class="data-caveat">
+              Podatki o BDP so nominalni in zajemajo le del olimpijskega obdobja.
+              Zgodovinski NOC-i niso vedno enaki današnjim državam. Datoteka
+              olimpijskih nastopov vsebuje ponovljene zapise za člane ekip, zato
+              število medalj prikazujemo kot oceno po dogodku, ne kot uradno
+              državno medaljno tabelo. Pri višini, teži in starosti so vrednosti
+              manjkajoče.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="section-wrap">
+        <div class="footer-roadmap">
+          <div>
+            <p class="eyebrow">FUTURE PLANS</p>
+            <h2>Načrti za naprej</h2>
+            <p class="footer-intro">Ideje za naslednje korake razvoja vizualizacije.</p>
+          </div>
+          <ul class="future-list">
+            <li>
+              <strong>Več interaktivnosti</strong>
+              Dodaj izbiro države in športa, podrobnosti ob kliku ter namige
+              z dodatnimi podatki ob premiku kazalca na grafe.
+            </li>
+            <li>
+              <strong>Boljša primerjava z BDP-jem</strong>
+              Primerjaj trende medalj in BDP po letih; dodaj tudi BDP na
+              prebivalca ter možnost primerjave držav v istem obdobju.
+            </li>
+            <li>
+              <strong>Interaktivna časovnica</strong>
+              Dodaj časovni trak z drsnikom za izbiro olimpijskega leta, ki
+              hkrati posodobi vse prikazane grafe in kazalnike.
+            </li>
+            <li>
+              <strong>Razvoj olimpijskih disciplin</strong>
+              Na časovnici označi, kdaj je bila posamezna disciplina
+              vključena ali izključena, ter omogoči raziskovanje njenega
+              trajanja na programu iger.
+            </li>
+          </ul>
+        </div>
+        <div class="footer-inner">
+          <span>Olimpijske igre skozi podatke</span>
+          <span>Vsi grafi se izrišejo lokalno — brez strežnika in zunanjih knjižnic.</span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
