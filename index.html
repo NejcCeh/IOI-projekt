@@ -78,6 +78,7 @@
           </label>
           <p id="filter-summary" class="filter-summary" aria-live="polite"></p>
         </div>
+        <div id="active-filters" class="active-filters" aria-live="polite"></div>
 
         <div class="stats-grid" aria-label="Ključni kazalniki">
           <article class="stat-card">
@@ -102,6 +103,78 @@
           </article>
         </div>
 
+        <div class="analytics-layout">
+          <article class="chart-card chart-card-wide gdp-main">
+            <div class="chart-heading">
+              <div>
+                <p class="chart-kicker">ŠPORT IN GOSPODARSTVO</p>
+                <h3>Medalje in BDP držav</h3>
+              </div>
+            </div>
+            <div class="gdp-controls" aria-label="Nastavitve razsevnega grafa">
+              <label><span>Medalje</span><select id="gdp-medal-filter"><option value="total">Vse medalje</option><option value="gold">Zlata</option><option value="silver">Srebrna</option><option value="bronze">Bronasta</option></select></label>
+              <label><span>Šport</span><select id="gdp-sport-filter"><option value="All">Vsi športi</option></select></label>
+              <label><span>Disciplina</span><select id="gdp-event-filter"><option value="All">Vse discipline</option></select></label>
+              <label><span>Lestvica BDP</span><select id="gdp-scale-filter"><option value="log">Logaritemska</option><option value="linear">Linearna</option></select></label>
+              <label class="check-label"><input id="gdp-size-toggle" type="checkbox"> Velikost po športnikih</label>
+              <label class="check-label"><input id="gdp-trend-toggle" type="checkbox"> Trend in korelacija</label>
+              <button id="gdp-clear-selection" class="text-button" type="button">Počisti izbor</button>
+            </div>
+            <div class="timeline-control">
+              <span id="timeline-year">Leto</span>
+              <input id="edition-timeline" type="range" min="0" max="0" value="0" aria-label="Časovnica olimpijskih izdaj">
+              <button id="timeline-play" class="text-button" type="button">Predvajaj</button>
+            </div>
+            <div id="gdp-chart" class="chart chart-large" role="img" aria-label="Razsevni graf medalj in bruto domačega proizvoda držav"></div>
+            <p id="gdp-meta" class="chart-footnote"></p>
+          </article>
+
+          <article class="chart-card chart-card-wide">
+            <div class="chart-heading">
+              <div>
+                <p class="chart-kicker">RAZVOJ OLIMPIJSKEGA PROGRAMA</p>
+                <h3>Športi in discipline skozi olimpijske izdaje</h3>
+              </div>
+            </div>
+            <div class="matrix-controls">
+              <label><span>Prikaz</span><select id="matrix-mode"><option value="sports">Športi</option><option value="events">Individualne discipline</option></select></label>
+              <label><span>Država</span><select id="matrix-country"><option value="">Vse države</option></select></label>
+              <label><span>Išči</span><input id="matrix-search" type="search" placeholder="Ime športa ali discipline"></label>
+              <label><span>Razvrsti</span><select id="matrix-sort"><option value="first">Prvi nastop</option><option value="frequency">Pogostost</option><option value="name">Ime</option><option value="medals">Medalje izbrane države</option></select></label>
+              <label><span>Metrična vrednost</span><select id="matrix-metric"><option value="presence">Prisotnost</option><option value="athletes">Športniki</option><option value="medals">Medaljni dosežki</option><option value="events">Število disciplin</option></select></label>
+            </div>
+            <div class="matrix-legend">
+              <span><i class="matrix-absent"></i>Ni prisoten</span>
+              <span><i class="matrix-present"></i>Prisoten, država ne nastopa</span>
+              <span><i class="matrix-zero"></i>Država nastopa brez medalje</span>
+              <span><i class="matrix-medal"></i>Država je osvojila medaljo</span>
+            </div>
+            <div id="sports-matrix" class="matrix-chart"></div>
+          </article>
+
+          <article class="chart-card chart-card-wide">
+            <div class="chart-heading">
+              <div>
+                <p class="chart-kicker">PRIMERJAVA DRŽAV</p>
+                <h3>Delegacije skozi zgodovino</h3>
+              </div>
+              <button id="country-clear-selection" class="text-button" type="button">Počisti države</button>
+            </div>
+            <div class="country-controls">
+              <label><span>Išči in dodaj državo</span><input id="country-search" type="search" list="country-options" placeholder="npr. Slovenija"></label>
+              <datalist id="country-options"></datalist>
+              <button id="country-add" class="text-button" type="button">Dodaj</button>
+            </div>
+            <div id="country-pills" class="country-pills"></div>
+            <div class="comparison-grid">
+              <div><h4>Medalje po izdajah</h4><div id="country-timeline-chart" class="chart chart-comparison"></div></div>
+              <div><h4>Medalje po športih</h4><div id="country-sport-chart" class="chart chart-comparison"></div></div>
+              <div><h4>BDP po izdajah</h4><div id="country-gdp-chart" class="chart chart-comparison"></div></div>
+              <div><h4>Zlate, srebrne, bronaste</h4><div id="country-medal-chart" class="chart chart-comparison"></div></div>
+            </div>
+          </article>
+        </div>
+
         <div class="charts-grid">
           <article class="chart-card chart-card-wide">
             <div class="chart-heading">
@@ -112,7 +185,7 @@
               <span class="chart-unit">unikatni športniki / izdaja</span>
             </div>
             <div id="participation-chart" class="chart" role="img" aria-label="Črtni graf števila športnikov skozi olimpijske igre"></div>
-            <p class="chart-footnote">Trend prikazuje vsa leta izbrane sezone; izbrano leto je označeno.</p>
+            <p class="chart-footnote">Zelena črta prikazuje poletne izdaje, modra črta zimske izdaje. Vsaka točka predstavlja število različnih športnikov na določeni olimpijski izdaji; isti športnik se na različnih igrah šteje ponovno. Črta ne pomeni, da so bili športniki ista oseba ali zaporedna udeležba.</p>
           </article>
 
           <article class="chart-card">
@@ -164,17 +237,6 @@
             <p class="chart-footnote">Starost ob nastopu; zapisi brez podatka o starosti so izključeni.</p>
           </article>
 
-          <article class="chart-card chart-card-wide">
-            <div class="chart-heading">
-              <div>
-                <p class="chart-kicker">ŠPORT IN GOSPODARSTVO</p>
-                <h3>Medalje in BDP držav</h3>
-              </div>
-              <span class="chart-unit">BDP v tekočih USD · logaritemska os</span>
-            </div>
-            <div id="gdp-chart" class="chart" role="img" aria-label="Razsevni graf medalj in bruto domačega proizvoda držav"></div>
-            <p class="chart-footnote">Primerjava uporablja BDP v tekočih ameriških dolarjih za leto izbrane izdaje. Če so izbrana vsa leta, je prikazana zadnja izdaja v zbirki (2016). BDP ni preračunan na prebivalca ali inflacijo, povezava pa ne pomeni vzročnosti.</p>
-          </article>
         </div>
       </section>
 
@@ -214,31 +276,26 @@
       <div class="section-wrap">
         <div class="footer-roadmap">
           <div>
-            <p class="eyebrow">FUTURE PLANS</p>
-            <h2>Načrti za naprej</h2>
-            <p class="footer-intro">Ideje za naslednje korake razvoja vizualizacije.</p>
+            <p class="eyebrow">METODOLOGIJA</p>
+            <h2>Kako brati podatke</h2>
+            <p class="footer-intro">Analitične omejitve in način agregacije.</p>
           </div>
           <ul class="future-list">
             <li>
-              <strong>Več interaktivnosti</strong>
-              Dodaj izbiro države in športa, podrobnosti ob kliku ter namige
-              z dodatnimi podatki ob premiku kazalca na grafe.
+              <strong>Medalje</strong>
+              Ekipne medalje se štejejo kot en dosežek ekipe; medalje posameznikov se štejejo po športniku in dogodku. To je raziskovalna ocena, ne uradna tabela medalj.
             </li>
             <li>
-              <strong>Boljša primerjava z BDP-jem</strong>
-              Primerjaj trende medalj in BDP po letih; dodaj tudi BDP na
-              prebivalca ter možnost primerjave držav v istem obdobju.
+              <strong>BDP</strong>
+              Primerjava uporablja nominalni BDP iz istega leta. Manjkajoče vrednosti niso interpolirane. Zgodovinske delegacije z dvoumno preslikavo v današnjo državo so iz ekonomskega prikaza izključene.
             </li>
             <li>
-              <strong>Interaktivna časovnica</strong>
-              Dodaj časovni trak z drsnikom za izbiro olimpijskega leta, ki
-              hkrati posodobi vse prikazane grafe in kazalnike.
+              <strong>Časovni razmislek</strong>
+              Absence vs. prisotnost države, delanje brez medalje in osvojena medalja niso enaki podatki. Manjkajoče opazke niso prikazane kot ničle.
             </li>
             <li>
-              <strong>Razvoj olimpijskih disciplin</strong>
-              Na časovnici označi, kdaj je bila posamezna disciplina
-              vključena ali izključena, ter omogoči raziskovanje njenega
-              trajanja na programu iger.
+              <strong>Statistika</strong>
+              Korelacija ne pomeni vzročnosti. Na rezultate vplivajo velikost delegacije, gostitelj, demografija in športne tradicije.
             </li>
           </ul>
         </div>

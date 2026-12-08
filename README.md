@@ -34,9 +34,17 @@ Stran vsebuje filtre po sezoni in letu ter grafe udeležbe skozi čas, zastopano
 spolov, medalj po državah in športih, starostne porazdelitve ter primerjavo
 medalj z BDP.
 
-Medaljne tabele v izvorni datoteki ponavljajo medaljo za vsakega člana ekipe.
-Za prikaz državnih dosežkov zato štejemo unikatno kombinacijo NOC, športnega
-dogodka in vrste medalje. Zgodovinski NOC-i niso nujno primerljivi z današnjimi
-državami. BDP je nominalen in ni preračunan na prebivalca ali inflacijo; prikaz
-je raziskovalen in ne dokazuje vzročnosti. Podatki o BDP se začnejo šele leta
-1960, zato za starejše izdaje primerjava ni na voljo.
+Nova raziskovalna komponenta vključuje razsevni graf BDP–medalje z logaritemsko
+ali linearno lestvico, časovni drsnik, izbiro športa in discipline, izbiro vrste
+medalje, velikost točk po delegaciji, trendno premico in korelacijski koeficient,
+ter pravokotno izbiro držav. Tematska matrika prikazuje dejanske prvine programa
+po izdajah in loči odsotnost, prisotnost države brez medalje ter osvojeno medaljo.
+Primerjalni del omogoča do pet hkrati izbranih držav in prikazuje časovne vrste
+medalj, športne dosežke, BDP ter razčlenitev medaljnih vrst.
+
+Medaljne vrstice v izvorni datoteki ponavljajo medaljo za vsakega člana ekipe.
+Obdelava zato loči ekipne dogodke po imenu ekipe in posamezne dogodke po
+športniku. Zgodovinski NOC-i niso nujno primerljivi z današnjimi državami;
+dvoumne zgodovinske delegacije so izključen iz BDP-primerjav. BDP je nominalen
+in ni preračunan na prebivalca ali inflacijo; prikaz je raziskovalen in ne
+dokazuje vzročnosti. Podatki o BDP se začnejo šele leta 1960.

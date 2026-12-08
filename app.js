@@ -2,453 +2,603 @@
   "use strict";
 
   const data = window.OLYMPICS_DATA;
-  if (!data || !Array.isArray(data.editions) || data.editions.length === 0) {
-    const message = document.createElement("p");
-    message.className = "chart-empty";
-    message.textContent = "Podatkov ni mogoče naložiti. Preveri datoteko olympics-data.js.";
-    document.querySelector("main").prepend(message);
-    throw new Error("Missing Olympic summary data.");
-  }
+  if (!data || !data.editions) throw new Error("Podatkov ni mogoče naložiti.");
 
-  const numberFormat = new Intl.NumberFormat("sl-SI");
-  const seasonFilter = document.getElementById("season-filter");
-  const yearFilter = document.getElementById("year-filter");
-  const colors = {
-    green: "#397b5d",
-    greenLight: "#91b59a",
-    gold: "#d49b32",
-    silver: "#9da9a6",
-    bronze: "#b86f4d",
-    grid: "#e8ede8",
-    text: "#718078",
-    ink: "#26352d",
-    blue: "#789eb0"
+  const $ = (id) => document.getElementById(id);
+  const NS = "http://www.w3.org/2000/svg";
+  const nf = new Intl.NumberFormat("sl-SI");
+  const colors = ["#397b5d", "#789eb0", "#d49b32", "#a66f83", "#6d7e52", "#7c70a1"];
+  const palette = { green:"#397b5d", greenLight:"#91b59a", gold:"#d49b32", silver:"#9da9a6", bronze:"#b86f4d", grid:"#e8ede8", text:"#718078", ink:"#26352d", blue:"#789eb0" };
+
+  const state = {
+    season:"All",
+    year:"All",
+    sport:"All",
+    event:"All",
+    medal:"total",
+    countries:[],
+    hoverCountry:null,
+    gdpScale:"log",
+    gdpSize:false,
+    gdpTrend:false,
   };
-  const svgNS = "http://www.w3.org/2000/svg";
 
-  document.getElementById("hero-first-year").textContent = data.source.firstYear;
-  document.getElementById("hero-last-year").textContent = data.source.lastYear;
+  $("hero-first-year").textContent = data.source.firstYear;
+  $("hero-last-year").textContent = data.source.lastYear;
 
-  function makeSvg(container, width, height) {
+  function svg(container, width, height) {
     container.replaceChildren();
-    const svg = document.createElementNS(svgNS, "svg");
-    svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
-    svg.setAttribute("role", "presentation");
-    container.appendChild(svg);
-    return svg;
+    const node = document.createElementNS(NS, "svg");
+    node.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    container.appendChild(node);
+    return node;
   }
-
-  function element(parent, name, attributes, text) {
-    const node = document.createElementNS(svgNS, name);
-    Object.entries(attributes || {}).forEach(([key, value]) => {
-      node.setAttribute(key, value);
-    });
+  function el(parent, name, attrs, text) {
+    const node = document.createElementNS(NS, name);
+    Object.entries(attrs || {}).forEach(([k,v]) => node.setAttribute(k, v));
     if (text !== undefined) node.textContent = text;
     parent.appendChild(node);
     return node;
   }
-
-  function showEmpty(container, message) {
+  function text(svgNode, x, y, value, opts) {
+    opts = opts || {};
+    return el(svgNode, "text", {
+      x,y,fill:opts.fill || palette.text,"font-size":opts.size || 9,
+      "font-family":"DM Sans, Segoe UI, sans-serif",
+      "text-anchor":opts.anchor || "middle","font-weight":opts.weight || 400
+    }, value);
+  }
+  function line(svgNode,x1,y1,x2,y2,stroke,width) {
+    return el(svgNode,"line",{x1,y1,x2,y2,stroke:stroke || palette.grid,"stroke-width":width || 1});
+  }
+  function empty(container, message) {
     container.replaceChildren();
-    const empty = document.createElement("div");
-    empty.className = "chart-empty";
-    empty.textContent = message;
-    container.appendChild(empty);
+    const node = document.createElement("div");
+    node.className = "chart-empty";
+    node.textContent = message;
+    container.appendChild(node);
   }
-
-  function label(svg, x, y, text, options) {
-    const attrs = {
-      x,
-      y,
-      fill: (options && options.fill) || colors.text,
-      "font-size": (options && options.size) || 10,
-      "font-family": "DM Sans, Segoe UI, sans-serif",
-      "text-anchor": (options && options.anchor) || "middle"
-    };
-    if (options && options.weight) attrs["font-weight"] = options.weight;
-    return element(svg, "text", attrs, text);
+  function editionsFiltered() {
+    return data.editions.filter(e =>
+      (state.season === "All" || e.season === state.season) &&
+      (state.year === "All" || String(e.year) === state.year)
+    );
   }
-
-  function line(svg, x1, y1, x2, y2, stroke, width) {
-    return element(svg, "line", {
-      x1, y1, x2, y2,
-      stroke: stroke || colors.grid,
-      "stroke-width": width || 1
-    });
+  function allSeasonEditions() {
+    return data.editions.filter(e => state.season === "All" || e.season === state.season);
   }
-
-  function currentEditions() {
-    const season = seasonFilter.value;
-    const year = yearFilter.value;
-    return data.editions.filter((edition) => (
-      (season === "All" || edition.season === season)
-      && (year === "All" || String(edition.year) === year)
-    ));
-  }
-
-  function seasonEditions() {
-    const season = seasonFilter.value;
-    return data.editions.filter((edition) => (
-      season === "All" || edition.season === season
-    ));
+  function countryColor(name) {
+    const index = state.countries.indexOf(name);
+    return index >= 0 ? colors[index % colors.length] : palette.blue;
   }
 
   function fillYearOptions() {
-    const selected = yearFilter.value;
-    const season = seasonFilter.value;
-    const years = [...new Set(data.editions
-      .filter((edition) => season === "All" || edition.season === season)
-      .map((edition) => edition.year))].sort((a, b) => a - b);
-    yearFilter.replaceChildren(new Option("Vsa leta", "All"));
-    years.forEach((year) => yearFilter.add(new Option(String(year), String(year))));
-    yearFilter.value = years.includes(Number(selected)) ? selected : "All";
+    const current = $("year-filter").value;
+    const years = [...new Set(data.editions.filter(e => state.season === "All" || e.season === state.season).map(e => e.year))].sort((a,b)=>a-b);
+    $("year-filter").replaceChildren(new Option("Vsa leta","All"));
+    years.forEach(y => $("year-filter").add(new Option(String(y),String(y))));
+    $("year-filter").value = years.includes(Number(current)) ? current : "All";
   }
 
   function aggregate(editions) {
-    const summary = {
-      participants: 0,
-      medalistEntries: 0,
-      sports: new Set(),
-      countries: new Set(),
-      men: 0,
-      women: 0,
-      ageGroups: data.ageGroups.map(() => 0),
-      countryAwards: new Map(),
-      sportAwards: new Map()
+    const out={participants:0,medalistEntries:0,men:0,women:0,countries:new Map(),sports:new Map(),age:data.ageGroups.map(()=>0)};
+    editions.forEach(e=>{
+      out.participants += e.participants;
+      out.medalistEntries += e.medalistEntries;
+      out.men += e.men;
+      out.women += e.women;
+      e.ageGroups.forEach((v,i)=>out.age[i]+=v);
+      e.countries.forEach(c=>{
+        const r=out.countries.get(c.name)||{name:c.name,gold:0,silver:0,bronze:0,total:0};
+        r.gold+=c.gold;r.silver+=c.silver;r.bronze+=c.bronze;r.total+=c.total;
+        out.countries.set(c.name,r);
+      });
+      e.sports.forEach(s=>out.sports.set(s.name,(out.sports.get(s.name)||0)+s.total));
+    });
+    return out;
+  }
+
+  function drawParticipation(container, editions) {
+    const rows=[...editions].sort((a,b)=>a.year-b.year);
+    if (!rows.length) return empty(container,"Ni podatkov.");
+    const years=[...new Set(rows.map(e=>e.year))].sort((a,b)=>a-b);
+    const width=760,height=250,m={top:18,right:18,bottom:34,left:48};
+    const s=svg(container,width,height);
+    const max=Math.max(...rows.map(e=>e.participants));
+    const step=Math.ceil(max/4/1000)*1000||1000, ceiling=Math.ceil(max/step)*step;
+    const x=y=>m.left+(years.indexOf(y)*(width-m.left-m.right)/Math.max(1,years.length-1));
+    const y=v=>height-m.bottom-v/ceiling*(height-m.top-m.bottom);
+    for(let v=0;v<=ceiling;v+=step){const py=y(v);line(s,m.left,py,width-m.right,py);text(s,m.left-8,py+3,nf.format(v),{anchor:"end"});}
+    ["Summer","Winter"].forEach(season=>{
+      const rr=rows.filter(e=>e.season===season);
+      if(!rr.length)return;
+      el(s,"polyline",{points:rr.map(e=>`${x(e.year)},${y(e.participants)}`).join(" "),fill:"none",stroke:season==="Summer"?palette.green:palette.blue,"stroke-width":2.5});
+      rr.forEach(e=>{
+        const selected=state.year==="All"||e.year===Number(state.year);
+        const c=el(s,"circle",{cx:x(e.year),cy:y(e.participants),r:selected?5:2.8,fill:selected?palette.gold:(season==="Summer"?palette.green:palette.blue),stroke:"#fff","stroke-width":selected?2:1});
+        el(c,"title",{},`${e.year}: ${nf.format(e.participants)} udeležbe`);
+      });
+    });
+    const legendSummer=rows.some(e=>e.season==="Summer");
+    const legendWinter=rows.some(e=>e.season==="Winter");
+    let legendIndex=0;
+    if(legendSummer){
+      el(s,"circle",{cx:width-170+legendIndex*82,cy:10,r:4,fill:palette.green});
+      text(s,width-158+legendIndex*82,13,"Poletne",{anchor:"start",size:8});
+      legendIndex++;
+    }
+    if(legendWinter){
+      el(s,"circle",{cx:width-170+legendIndex*82,cy:10,r:4,fill:palette.blue});
+      text(s,width-158+legendIndex*82,13,"Zimske",{anchor:"start",size:8});
+    }
+    const interval=Math.max(1,Math.ceil(years.length/7));
+    years.forEach((yr,i)=>{if(i%interval===0||i===years.length-1)text(s,x(yr),height-11,String(yr));});
+  }
+
+  function drawGender(container, out) {
+    const total=out.men+out.women;if(!total)return empty(container,"Ni podatkov o spolu.");
+    const s=svg(container,360,240), cx=180,cy=115,r=73,wp=out.women/total*100;
+    el(s,"circle",{cx,cy,r,fill:"none",stroke:palette.greenLight,"stroke-width":22,pathLength:100});
+    el(s,"circle",{cx,cy,r,fill:"none",stroke:palette.green,"stroke-width":22,pathLength:100,"stroke-dasharray":`${wp} ${100-wp}`,transform:`rotate(-90 ${cx} ${cy})`});
+    text(s,cx,cy-3,`${wp.toFixed(1)} %`,{fill:palette.ink,size:22,weight:700});text(s,cx,cy+17,"športnic");
+  }
+
+  function drawCountries(container,out) {
+    const rows=[...out.countries.values()].sort((a,b)=>b.total-a.total).slice(0,10);
+    if(!rows.length)return empty(container,"Ni medalj.");
+    const width=520,rowH=22,height=28+rows.length*rowH,m={left:124,right:38,top:9},s=svg(container,width,height);
+    const max=Math.max(...rows.map(r=>r.total)),plot=width-m.left-m.right,scale=plot/max;
+    rows.forEach((r,i)=>{
+      const y=m.top+i*rowH,x=m.left;x=>x;
+      text(s,m.left-9,y+12,r.name,{anchor:"end",size:9});
+      let bx=m.left;
+      [["gold",palette.gold],["silver",palette.silver],["bronze",palette.bronze]].forEach(([k,c])=>{
+        const w=r[k]*scale;if(w>0){const rect=el(s,"rect",{x:bx,y:y+2,width:w,height:12,rx:2,fill:c,cursor:"pointer"});el(rect,"title",{},`${r.name}: ${r[k]} medalj`);rect.onclick=()=>toggleCountry(r.name);bx+=w;}
+      });
+      text(s,width-m.right+8,y+12,String(r.total),{anchor:"start",fill:palette.ink,weight:600});
+    });
+  }
+
+  function drawSports(container,out) {
+    const rows=[...out.sports].map(([name,total])=>({name,total})).sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name)).slice(0,10);
+    if(!rows.length)return empty(container,"Ni športov.");
+    const width=520,height=250,m={top:12,right:14,bottom:47,left:38},s=svg(container,width,height);
+    const max=Math.max(...rows.map(r=>r.total)),ceiling=Math.max(1,max),plotW=width-m.left-m.right,slot=plotW/rows.length,bar=Math.min(28,slot*.58),plotH=height-m.top-m.bottom;
+    for(let i=0;i<=4;i++){const v=ceiling*i/4,py=m.top+plotH-v/ceiling*plotH;line(s,m.left,py,width-m.right,py);text(s,m.left-6,py+3,nf.format(Math.round(v)),{anchor:"end"});}
+    rows.forEach((r,i)=>{
+      const x=m.left+i*slot+(slot-bar)/2,h=r.total/ceiling*plotH;
+      const rect=el(s,"rect",{x,y:m.top+plotH-h,width:bar,height:h,rx:3,fill:i===0?palette.green:palette.greenLight,cursor:"pointer"});
+      el(rect,"title",{},`${r.name}: ${r.total} medalj`);
+      rect.onclick=()=>{state.sport=r.name;state.event="All";syncSportControls();renderAll();};
+      const t=text(s,x+bar/2,height-m.bottom+14,r.name,{size:8,anchor:"end"});t.setAttribute("transform",`rotate(-35 ${x+bar/2} ${height-m.bottom+14})`);
+    });
+  }
+
+  function drawAges(container,out) {
+    const total=out.age.reduce((a,b)=>a+b,0);if(!total)return empty(container,"Ni podatkov o starosti.");
+    const width=520,height=240,m={top:18,right:12,bottom:34,left:45},s=svg(container,width,height);
+    const max=Math.max(...out.age),ceiling=Math.ceil(max/10000)*10000||max,plotW=width-m.left-m.right,slot=plotW/out.age.length,plotH=height-m.top-m.bottom;
+    for(let i=0;i<=4;i++){const v=ceiling*i/4,py=m.top+plotH-v/ceiling*plotH;line(s,m.left,py,width-m.right,py);text(s,m.left-6,py+3,nf.format(Math.round(v)),{anchor:"end"});}
+    out.age.forEach((v,i)=>{const bw=slot*.62,x=m.left+i*slot+(slot-bw)/2,h=v/ceiling*plotH;const r=el(s,"rect",{x,y:m.top+plotH-h,width:bw,height:h,rx:3,fill:i===2||i===3?palette.green:palette.greenLight});el(r,"title",{},`${data.ageGroups[i]} let: ${nf.format(v)} zapisov`);text(s,x+bw/2,height-11,data.ageGroups[i]);});
+  }
+
+  function editionForGdp() {
+    if (state.year !== "All") {
+      return data.editions.find(e=>String(e.year)==state.year&&(state.season==="All"||e.season===state.season));
+    }
+    const rr=data.editions.filter(e=>state.season==="All"||e.season===state.season);
+    return rr[rr.length-1];
+  }
+
+  function gdpRowsForEdition(edition) {
+    if (!edition) return [];
+    const result=new Map();
+    edition.gdpPoints.forEach(p=>{
+      let medals=p.medals;
+      if(state.medal==="gold")medals=p.gold;
+      if(state.medal==="silver")medals=p.silver;
+      if(state.medal==="bronze")medals=p.bronze;
+      if(state.sport!=="All"){
+        const sr=(edition.sportMatrix||[]).find(s=>s.name===state.sport);
+        const cs=sr&&sr.countries[p.name];
+        medals=cs?(state.medal==="gold"?cs.gold:state.medal==="silver"?cs.silver:state.medal==="bronze"?cs.bronze:cs.total):0;
+      }
+      if(state.event!=="All"){
+        const er=(edition.eventMatrix||[]).find(e=>e.name===state.event);
+        const cs=er&&er.countries[p.name];
+        medals=cs?(state.medal==="gold"?cs.gold:state.medal==="silver"?cs.silver:state.medal==="bronze"?cs.bronze:cs.total):0;
+      }
+      if(p.gdp>0)result.set(p.name,{...p,medals,athletes:state.sport==="All"?p.athletes:(edition.sportMatrix||[]).find(s=>s.name===state.sport)?.countries[p.name]?.athletes||0});
+    });
+    return [...result.values()];
+  }
+
+  function drawGdp(container) {
+    $("gdp-meta").textContent="";
+    const edition=editionForGdp();
+    if(!edition){
+      $("gdp-meta").textContent="Za izbrano leto ni olimpijskih podatkov.";
+      return empty(container,"Za izbrano leto ni podatkov.");
+    }
+    const rows=gdpRowsForEdition(edition).filter(p=>p.gdp>0);
+    if(!rows.length){
+      $("gdp-meta").textContent=`Izdaja ${edition.year} · za leto ni veljavnih podatkov o BDP. Podatki o BDP se začnejo leta 1960.`;
+      return empty(container,"Za izbrano leto ni povezanih podatkov o BDP.");
+    }
+    const width=760,height=320,m={top:18,right:22,bottom:48,left:56},s=svg(container,width,height);
+    const plotW=width-m.left-m.right,plotH=height-m.top-m.bottom;
+    const logValues=rows.map(p=>Math.log10(p.gdp)),minLog=Math.floor(Math.min(...logValues)),maxLog=Math.ceil(Math.max(...logValues));
+    const minGdp=state.gdpScale==="log"?10**minLog:Math.min(...rows.map(p=>p.gdp)),maxGdp=state.gdpScale==="log"?10**maxLog:Math.max(...rows.map(p=>p.gdp));
+    const x=p=>state.gdpScale==="log"
+      ?m.left+(Math.log10(p.gdp)-minLog)/Math.max(.001,maxLog-minLog)*plotW
+      :m.left+(p.gdp-minGdp)/Math.max(1,maxGdp-minGdp)*plotW;
+    const maxMedal=Math.max(1,...rows.map(p=>p.medals)),medalStep=Math.max(1,Math.ceil(maxMedal/4));
+    const ceiling=Math.ceil(maxMedal/medalStep)*medalStep||1;
+    const y=v=>height-m.bottom-v/ceiling*plotH;
+    for(let v=0;v<=ceiling;v+=medalStep){const py=y(v);line(s,m.left,py,width-m.right,py);text(s,m.left-8,py+3,String(v),{anchor:"end"});}
+    if(state.gdpScale==="log"){
+      for(let power=minLog;power<=maxLog;power++){
+        const px=x({gdp:10**power});line(s,px,m.top,px,height-m.bottom);
+        text(s,px,height-m.bottom+16,power>=9?`$${10**(power-9)} mrd`:`$${nf.format(10**power/1e6)} mio`,{size:8});
+      }
+    }else{
+      for(let i=0;i<=4;i++){const g=minGdp+(maxGdp-minGdp)*i/4,px=m.left+plotW*i/4;line(s,px,m.top,px,height-m.bottom);text(s,px,height-m.bottom+16,`$${nf.format(Math.round(g/1e9))} mrd`,{size:8});}
+    }
+    text(s,(m.left+width-m.right)/2,height-3,"BDP države (tekoči USD)",{size:9});
+    text(s,13,(m.top+height-m.bottom)/2,"Medalje",{size:9});
+
+    rows.forEach(p=>{
+      const selected=state.countries.includes(p.name);
+      const hover=state.hoverCountry===p.name;
+      const area=state.gdpSize?Math.max(5,Math.sqrt(Math.max(1,p.athletes))*1.7):3.5;
+      const r=el(s,"circle",{cx:x(p),cy:y(p.medals),r:area,fill:selected?countryColor(p.name):(hover?palette.gold:palette.blue),opacity:selected||hover?.9:.68,stroke:selected||hover?"#fff":"none","stroke-width":selected?2:1,cursor:"pointer"});
+      el(r,"title",{},`${p.name}\n${edition.year} ${edition.season==="Summer"?"poletne":"zimske"} igre\nBDP: ${nf.format(Math.round(p.gdp))} USD\nMedalje: ${p.medals}\nŠportniki: ${p.athletes}`);
+      r.onmouseenter=()=>{state.hoverCountry=p.name;renderLinkedHighlights();};
+      r.onmouseleave=()=>{state.hoverCountry=null;renderLinkedHighlights();};
+      r.onclick=()=>toggleCountry(p.name);
+      if(selected||hover)text(s,x(p)+area+4,y(p.medals)-area,p.name,{anchor:"start",fill:palette.ink,size:8,weight:600});
+    });
+
+    const brush=el(s,"rect",{x:0,y:0,width:0,height:0,fill:"#397b5d","fill-opacity":.12,stroke:"#397b5d","stroke-width":1,"pointer-events":"none",display:"none"});
+    let brushStart=null;
+    const svgPoint=(event)=>{
+      const bounds=s.getBoundingClientRect();
+      return {x:(event.clientX-bounds.left)/bounds.width*width,y:(event.clientY-bounds.top)/bounds.height*height};
     };
-    editions.forEach((edition) => {
-      summary.participants += edition.participants;
-      summary.medalistEntries += edition.medalistEntries;
-      summary.men += edition.men;
-      summary.women += edition.women;
-      edition.countries.forEach((country) => {
-        summary.countries.add(country.name);
-        const total = summary.countryAwards.get(country.name) || {
-          name: country.name, gold: 0, silver: 0, bronze: 0, total: 0
-        };
-        total.gold += country.gold;
-        total.silver += country.silver;
-        total.bronze += country.bronze;
-        total.total += country.total;
-        summary.countryAwards.set(country.name, total);
-      });
-      edition.sports.forEach((sport) => {
-        summary.sports.add(sport.name);
-        summary.sportAwards.set(
-          sport.name,
-          (summary.sportAwards.get(sport.name) || 0) + sport.total
-        );
-      });
-      edition.ageGroups.forEach((count, index) => {
-        summary.ageGroups[index] += count;
-      });
-    });
-    return summary;
-  }
+    s.onmousedown=(event)=>{
+      const point=svgPoint(event);
+      if(point.x<m.left||point.x>width-m.right||point.y<m.top||point.y>height-m.bottom)return;
+      brushStart=point;
+      brush.setAttribute("display","block");
+      brush.setAttribute("x",point.x);brush.setAttribute("y",point.y);
+      brush.setAttribute("width","0");brush.setAttribute("height","0");
+    };
+    s.onmousemove=(event)=>{
+      if(!brushStart)return;
+      const point=svgPoint(event);
+      const x1=Math.max(m.left,Math.min(width-m.right,brushStart.x));
+      const x2=Math.max(m.left,Math.min(width-m.right,point.x));
+      const y1=Math.max(m.top,Math.min(height-m.bottom,brushStart.y));
+      const y2=Math.max(m.top,Math.min(height-m.bottom,point.y));
+      brush.setAttribute("x",Math.min(x1,x2));brush.setAttribute("y",Math.min(y1,y2));
+      brush.setAttribute("width",Math.abs(x2-x1));brush.setAttribute("height",Math.abs(y2-y1));
+    };
+    s.onmouseup=(event)=>{
+      if(!brushStart)return;
+      const point=svgPoint(event);
+      const left=Math.min(brushStart.x,point.x),right=Math.max(brushStart.x,point.x);
+      const top=Math.min(brushStart.y,point.y),bottom=Math.max(brushStart.y,point.y);
+      const selectedNames=rows.filter(p=>{const px=x(p),py=y(p.medals);return px>=left&&px<=right&&py>=top&&py<=bottom;}).map(p=>p.name).slice(0,5);
+      if(selectedNames.length)state.countries=selectedNames;
+      brushStart=null;
+      brush.setAttribute("display","none");
+      renderAll();
+    };
 
-  function drawParticipation(container, editions, selectedYear) {
-    const rows = [...editions].sort((a, b) => a.year - b.year);
-    if (!rows.length) return showEmpty(container, "Za izbrano sezono ni podatkov.");
-    const years = [...new Set(rows.map((edition) => edition.year))].sort((a, b) => a - b);
-    const seasons = [...new Set(rows.map((edition) => edition.season))];
-    const width = 760;
-    const height = 250;
-    const margin = { top: 18, right: 18, bottom: 34, left: 48 };
-    const svg = makeSvg(container, width, height);
-    const max = Math.max(...rows.map((edition) => edition.participants));
-    const step = Math.ceil(max / 4 / 1000) * 1000 || 1000;
-    const ceiling = Math.ceil(max / step) * step;
-    const x = (year) => margin.left + years.indexOf(year) * (width - margin.left - margin.right) / Math.max(1, years.length - 1);
-    const y = (value) => height - margin.bottom - value / ceiling * (height - margin.top - margin.bottom);
-
-    for (let tick = 0; tick <= ceiling; tick += step) {
-      const position = y(tick);
-      line(svg, margin.left, position, width - margin.right, position);
-      label(svg, margin.left - 8, position + 3, numberFormat.format(tick), { anchor: "end", size: 9 });
+    if(state.gdpTrend&&rows.length>=2){
+      const pts=rows.map(p=>({x:state.gdpScale==="log"?Math.log10(p.gdp):p.gdp,y:p.medals}));
+      const n=pts.length,meanX=pts.reduce((a,p)=>a+p.x,0)/n,meanY=pts.reduce((a,p)=>a+p.y,0)/n;
+      let cov=0,varX=0,varY=0;
+      pts.forEach(p=>{cov+=(p.x-meanX)*(p.y-meanY);varX+=(p.x-meanX)**2;varY+=(p.y-meanY)**2;});
+      const corr=varX&&varY?cov/Math.sqrt(varX*varY):0,b=cov/varX,a=meanY-b*meanX;
+      const xAtGdp=g=>state.gdpScale==="log"?Math.log10(g):g;
+      const p1={gdp:state.gdpScale==="log"?10**minLog:minGdp},p2={gdp:state.gdpScale==="log"?10**maxLog:maxGdp};
+      line(s,x(p1),y(a+b*xAtGdp(p1.gdp)),x(p2),y(a+b*xAtGdp(p2.gdp)),palette.green,2);
+      text(s,width-m.right-4,m.top+10,`r = ${corr.toFixed(2)} · n = ${n} · ${state.gdpScale==="log"?"log10(BDP)":"BDP"}`,{anchor:"end",fill:palette.ink,size:9,weight:700});
     }
-    const seasonColors = { Summer: colors.green, Winter: colors.blue };
-    seasons.forEach((season, seasonIndex) => {
-      const seasonRows = rows.filter((edition) => edition.season === season);
-      const points = seasonRows.map((edition) => `${x(edition.year)},${y(edition.participants)}`).join(" ");
-      element(svg, "polyline", {
-        points,
-        fill: "none",
-        stroke: seasonColors[season],
-        "stroke-width": 2.5,
-        "stroke-linecap": "round",
-        "stroke-linejoin": "round"
-      });
-      seasonRows.forEach((edition) => {
-        const isSelected = selectedYear !== "All" && edition.year === Number(selectedYear);
-        const circle = element(svg, "circle", {
-          cx: x(edition.year),
-          cy: y(edition.participants),
-          r: isSelected ? 5 : 2.8,
-          fill: isSelected ? colors.gold : seasonColors[season],
-          stroke: "#fff",
-          "stroke-width": isSelected ? 2 : 1
-        });
-        element(circle, "title", {}, `${edition.year} ${season === "Summer" ? "poletne" : "zimske"} igre: ${numberFormat.format(edition.participants)} športnikov`);
-      });
-      if (seasons.length > 1) {
-        const legendX = width - margin.right - (seasons.length - seasonIndex) * 92;
-        element(svg, "circle", { cx: legendX, cy: 12, r: 4, fill: seasonColors[season] });
-        label(svg, legendX + 8, 15, season === "Summer" ? "Poletne" : "Zimske", {
-          anchor: "start", size: 9
-        });
-      }
-    });
-    const interval = Math.max(1, Math.ceil(years.length / 7));
-    years.forEach((year, index) => {
-      if (index % interval === 0 || index === years.length - 1) {
-        label(svg, x(year), height - 11, String(year), { size: 9 });
-      }
-    });
+
+    const meta=edition.gdpMeta;
+    $("gdp-meta").textContent=`Izdaja ${edition.year} · ${meta.validCountries} od ${meta.participatingCountries} sodelujočih držav ima veljaven BDP; ${meta.excludedCountries} je izključenih. Nominalni BDP ni inflacijsko prilagojen.`;
   }
 
-  function drawGender(container, summary) {
-    const total = summary.men + summary.women;
-    if (!total) return showEmpty(container, "Za izbrani izbor ni podatkov o spolu.");
-    const width = 360;
-    const height = 240;
-    const svg = makeSvg(container, width, height);
-    const cx = 180;
-    const cy = 115;
-    const radius = 73;
-    const womenPercent = summary.women / total * 100;
-    const menPercent = 100 - womenPercent;
-    element(svg, "circle", {
-      cx, cy, r: radius, fill: "none", stroke: colors.greenLight,
-      "stroke-width": 22, pathLength: 100
+  function drawMatrix() {
+    const mode=$("matrix-mode").value,metric=$("matrix-metric").value,search=$("matrix-search").value.trim().toLowerCase();
+    const country=$("matrix-country").value;
+    let names;
+    if(mode==="sports"){
+      names=[...new Set(data.editions.flatMap(e=>e.sportMatrix.map(s=>s.name)))];
+    }else{
+      names=[...new Set(data.editions.flatMap(e=>e.eventMatrix.map(e=>`${e.sport} — ${e.name}`)))];
+    }
+    names=names.filter(n=>!search||n.toLowerCase().includes(search));
+    if(mode==="sports"){
+      names.sort((a,b)=>{
+        const sort=$("matrix-sort").value;
+        if(sort==="name")return a.localeCompare(b);
+        const aRows=data.sportTimeline[a]||[],bRows=data.sportTimeline[b]||[];
+        if(sort==="frequency")return bRows.length-aRows.length||a.localeCompare(b);
+        if(sort==="medals")return (bRows.reduce((v,r)=>v+r.medals,0))-(aRows.reduce((v,r)=>v+r.medals,0))||a.localeCompare(b);
+        return (aRows[0]?.year||9999)-(bRows[0]?.year||9999)||a.localeCompare(b);
+      });
+    }else names.sort((a,b)=>a.localeCompare(b));
+    const editions=data.editions.filter(e=>state.season==="All"||e.season===state.season);
+    const labelW=260,rowH=18,width=labelW+editions.length*17+20,height=28+names.length*rowH;
+    const container=$("sports-matrix"),s=svg(container,width,height);
+    editions.forEach((e,i)=>{
+      const x=labelW+i*17+8;
+      const editionLabel=text(s,x,14,String(e.year),{size:8,anchor:"end"});
+      editionLabel.setAttribute("transform",`rotate(-60 ${x} 14)`);
+      editionLabel.style.cursor="pointer";
+      editionLabel.onclick=()=>{state.year=String(e.year);$("year-filter").value=state.year;renderAll();};
     });
-    const womenArc = element(svg, "circle", {
-      cx, cy, r: radius, fill: "none", stroke: colors.green,
-      "stroke-width": 22, pathLength: 100,
-      "stroke-dasharray": `${womenPercent} ${100 - womenPercent}`,
-      transform: `rotate(-90 ${cx} ${cy})`
-    });
-    element(womenArc, "title", {}, `${womenPercent.toFixed(1)} % športnic`);
-    label(svg, cx, cy - 3, `${womenPercent.toFixed(1)} %`, {
-      fill: colors.ink, size: 22, weight: 700
-    });
-    label(svg, cx, cy + 17, "športnic", { size: 10 });
-    element(svg, "circle", { cx: 64, cy: 218, r: 5, fill: colors.greenLight });
-    label(svg, 76, 222, `Športniki ${numberFormat.format(summary.men)} · ${menPercent.toFixed(1)} %`, {
-      anchor: "start", size: 10
-    });
-    element(svg, "circle", { cx: 220, cy: 218, r: 5, fill: colors.green });
-    label(svg, 232, 222, `Športnice ${numberFormat.format(summary.women)}`, {
-      anchor: "start", size: 10
-    });
-  }
-
-  function drawCountries(container, summary) {
-    const rows = [...summary.countryAwards.values()]
-      .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name))
-      .slice(0, 10);
-    if (!rows.length) return showEmpty(container, "V izbranem obdobju ni zabeleženih medalj.");
-    const width = 520;
-    const rowHeight = 22;
-    const height = 28 + rows.length * rowHeight;
-    const margin = { left: 124, right: 38, top: 9 };
-    const svg = makeSvg(container, width, height);
-    const max = Math.max(...rows.map((row) => row.total));
-    const plotWidth = width - margin.left - margin.right;
-    const scale = plotWidth / max;
-    rows.forEach((country, index) => {
-      const y = margin.top + index * rowHeight;
-      label(svg, margin.left - 9, y + 12, country.name, { anchor: "end", size: 9 });
-      let x = margin.left;
-      [
-        ["gold", colors.gold],
-        ["silver", colors.silver],
-        ["bronze", colors.bronze]
-      ].forEach(([key, color]) => {
-        const barWidth = country[key] * scale;
-        if (barWidth > 0) {
-          const rect = element(svg, "rect", {
-            x, y: y + 2, width: barWidth, height: 12, rx: 2, fill: color
-          });
-          element(rect, "title", {}, `${country.name}: ${country[key]} ${key === "gold" ? "zlatih" : key === "silver" ? "srebrnih" : "bronastih"}`);
-          x += barWidth;
+    names.forEach((name,r)=>{
+      const y=26+r*rowH;
+      const label=text(s,labelW-8,y+11,name,{anchor:"end",size:8,fill:palette.ink});label.style.cursor="pointer";
+      label.onclick=()=>{if(mode==="sports"){state.sport=name;state.event="All";syncSportControls();}else{const sep=name.lastIndexOf(" — ");state.sport=name.slice(0,sep);state.event=name.slice(sep+3);syncSportControls();}renderAll();};
+      editions.forEach((e,i)=>{
+        const x=labelW+i*17;
+        let cell=null;
+        if(mode==="sports")cell=(e.sportMatrix||[]).find(s=>s.name===name);
+        else{const sep=name.lastIndexOf(" — ");cell=(e.eventMatrix||[]).find(s=>s.sport===name.slice(0,sep)&&s.name===name.slice(sep+3));}
+        if(!cell){const absent=el(s,"rect",{x,y:y,width:14,height:14,rx:2,fill:"#f1f3ef",stroke:"#e2e7e2"});el(absent,"title",{},`${name}\n${e.year} ${e.season==="Summer"?"poletne":"zimske"} igre\nNi prisotnost/ni zabeleženega nastopa v programu.`);return;}
+        let fill="#dce8df",value="";
+        if(metric==="athletes")value=cell.athletes;
+        if(metric==="medals")value=country?cell.countries[country]?.total||0:cell.medals;
+        if(metric==="events")value=cell.events||0;
+        if(country){
+          const cs=cell.countries[country];
+          if(cs?.total>0)fill="#397b5d";
+          else if(cs?.participated)fill="#ded09a";
+          else fill="#aabfb0";
+        }else if(metric==="presence")fill="#397b5d";
+        const rect=el(s,"rect",{x,y:y,width:14,height:14,rx:2,fill,stroke:"#cbd7ce",cursor:"pointer"});
+        let timelineRows;
+        if(mode==="sports")timelineRows=data.sportTimeline[name]||[];
+        else{const sep=name.lastIndexOf(" — ");const sport=name.slice(0,sep),eventName=name.slice(sep+3);timelineRows=(data.eventTimeline.find(r=>r.sport===sport&&r.name===eventName)||{}).timeline||[];}
+        const first=timelineRows.length?timelineRows[0].year:null;
+        const last=timelineRows.length?timelineRows[timelineRows.length-1].year:null;
+        let countryState="";
+        if(country){
+          const cs=cell.countries[country];
+          countryState=cs?.total>0
+            ?`\nIzbrana država je osvojila ${cs.total} medalj.`
+            :cs?.participated
+              ?"\nIzbrana država je nastopila, a ni osvojila medalje."
+              :" \nIzbrana država ni nastopila.";
         }
-      });
-      label(svg, width - margin.right + 8, y + 12, numberFormat.format(country.total), {
-        anchor: "start", size: 9, fill: colors.ink, weight: 600
-      });
-    });
-  }
-
-  function drawSports(container, summary) {
-    const rows = [...summary.sportAwards.entries()]
-      .map(([name, total]) => ({ name, total }))
-      .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name))
-      .slice(0, 10);
-    if (!rows.length) return showEmpty(container, "V izbranem obdobju ni podatkov o športih.");
-    const width = 520;
-    const height = 250;
-    const margin = { top: 12, right: 14, bottom: 47, left: 38 };
-    const svg = makeSvg(container, width, height);
-    const max = Math.max(...rows.map((row) => row.total));
-    const plotHeight = height - margin.top - margin.bottom;
-    const plotWidth = width - margin.left - margin.right;
-    const slot = plotWidth / rows.length;
-    const barWidth = Math.min(28, slot * .58);
-    const tick = Math.ceil(max / 4 / 100) * 100 || 1;
-    const ceiling = Math.ceil(max / tick) * tick;
-    for (let value = 0; value <= ceiling; value += tick) {
-      const y = margin.top + plotHeight - value / ceiling * plotHeight;
-      line(svg, margin.left, y, width - margin.right, y);
-      label(svg, margin.left - 6, y + 3, numberFormat.format(value), { anchor: "end", size: 9 });
-    }
-    rows.forEach((sport, index) => {
-      const x = margin.left + index * slot + (slot - barWidth) / 2;
-      const barHeight = sport.total / ceiling * plotHeight;
-      const rect = element(svg, "rect", {
-        x, y: margin.top + plotHeight - barHeight, width: barWidth, height: barHeight,
-        rx: 3, fill: index === 0 ? colors.green : colors.greenLight
-      });
-      element(rect, "title", {}, `${sport.name}: ${numberFormat.format(sport.total)} medaljnih dosežkov`);
-      const text = label(svg, x + barWidth / 2, height - margin.bottom + 14, sport.name, { size: 8 });
-      text.setAttribute("transform", `rotate(-35 ${x + barWidth / 2} ${height - margin.bottom + 14})`);
-      text.setAttribute("text-anchor", "end");
-    });
-  }
-
-  function drawAges(container, summary) {
-    const total = summary.ageGroups.reduce((sum, value) => sum + value, 0);
-    if (!total) return showEmpty(container, "Za izbrani izbor ni podatkov o starosti.");
-    const width = 520;
-    const height = 240;
-    const margin = { top: 18, right: 12, bottom: 34, left: 45 };
-    const svg = makeSvg(container, width, height);
-    const max = Math.max(...summary.ageGroups);
-    const plotHeight = height - margin.top - margin.bottom;
-    const plotWidth = width - margin.left - margin.right;
-    const slot = plotWidth / summary.ageGroups.length;
-    const ceiling = Math.ceil(max / 10000) * 10000 || max;
-    for (let value = 0; value <= ceiling; value += ceiling / 4) {
-      const y = margin.top + plotHeight - value / ceiling * plotHeight;
-      line(svg, margin.left, y, width - margin.right, y);
-      label(svg, margin.left - 6, y + 3, numberFormat.format(Math.round(value)), { anchor: "end", size: 9 });
-    }
-    summary.ageGroups.forEach((count, index) => {
-      const barWidth = slot * .62;
-      const x = margin.left + index * slot + (slot - barWidth) / 2;
-      const barHeight = count / ceiling * plotHeight;
-      const rect = element(svg, "rect", {
-        x, y: margin.top + plotHeight - barHeight, width: barWidth, height: barHeight,
-        rx: 3, fill: index === 2 || index === 3 ? colors.green : colors.greenLight
-      });
-      element(rect, "title", {}, `${data.ageGroups[index]} let: ${numberFormat.format(count)} zapisov`);
-      label(svg, x + barWidth / 2, height - 11, data.ageGroups[index], { size: 9 });
-    });
-  }
-
-  function drawGdp(container, editions, year) {
-    if (!editions.length) return showEmpty(container, "Za izbrano leto ni olimpijskih podatkov.");
-    const availableGdpYears = editions
-      .filter((item) => item.gdpPoints.length)
-      .map((item) => item.year);
-    const referenceYear = year === "All"
-      ? Math.max(...availableGdpYears)
-      : Number(year);
-    if (!Number.isFinite(referenceYear)) {
-      return showEmpty(container, "Za izbrano sezono ni povezanih podatkov o BDP.");
-    }
-    const referenceEditions = editions.filter((item) => item.year === referenceYear);
-    const pointsByCountry = new Map();
-    referenceEditions.forEach((edition) => {
-      edition.gdpPoints.forEach((point) => {
-        const current = pointsByCountry.get(point.name) || {
-          name: point.name, gdp: point.gdp, medals: 0
+        el(rect,"title",{},`${name}\n${e.year} ${e.season==="Summer"?"poletne":"zimske"} igre\nPrisotnost: da\nVrednost: ${value||cell.athletes}\nPrvi zapis: ${first||"—"}\nZadnji zapis: ${last||"—"}${countryState}`);
+        rect.onclick=()=>{
+          state.year=String(e.year);$("year-filter").value=state.year;
+          if(mode==="sports"){state.sport=name;state.event="All";}else{const sep=name.lastIndexOf(" — ");state.sport=name.slice(0,sep);state.event=name.slice(sep+3);}
+          syncSportControls();renderAll();
         };
-        current.medals += point.medals;
-        pointsByCountry.set(point.name, current);
       });
     });
-    if (!pointsByCountry.size) {
-      return showEmpty(container, "Za to olimpijsko leto ni dovolj povezanih podatkov o BDP.");
-    }
-    const rows = [...pointsByCountry.values()].filter((point) => point.gdp > 0);
-    if (!rows.length) return showEmpty(container, "Za to olimpijsko leto ni dovolj povezanih podatkov o BDP.");
-    const width = 760;
-    const height = 270;
-    const margin = { top: 18, right: 20, bottom: 42, left: 54 };
-    const svg = makeSvg(container, width, height);
-    const minLog = Math.floor(Math.min(...rows.map((point) => Math.log10(point.gdp))));
-    const maxLog = Math.ceil(Math.max(...rows.map((point) => Math.log10(point.gdp))));
-    const maxMedals = Math.max(...rows.map((point) => point.medals));
-    const x = (gdp) => margin.left + (Math.log10(gdp) - minLog) / Math.max(1, maxLog - minLog) * (width - margin.left - margin.right);
-    const y = (medals) => height - margin.bottom - medals / maxMedals * (height - margin.top - margin.bottom);
+  }
 
-    for (let power = minLog; power <= maxLog; power += 1) {
-      const position = margin.left + (power - minLog) / Math.max(1, maxLog - minLog) * (width - margin.left - margin.right);
-      line(svg, position, margin.top, position, height - margin.bottom);
-      label(svg, position, height - 19, power >= 9 ? `$${Math.round(10 ** (power - 9))}B` : `$${(10 ** power / 1e6).toFixed(0)}M`, { size: 9 });
-    }
-    for (let tick = 0; tick <= maxMedals; tick += Math.max(1, Math.ceil(maxMedals / 4))) {
-      const position = y(tick);
-      line(svg, margin.left, position, width - margin.right, position);
-      label(svg, margin.left - 8, position + 3, String(tick), { anchor: "end", size: 9 });
-    }
-    label(svg, (margin.left + width - margin.right) / 2, height - 2, "BDP države (tekoči USD, logaritemska lestvica)", { size: 9 });
-    label(svg, 13, (height - margin.bottom) / 2, "Medalje", { size: 9 });
+  function toggleCountry(name) {
+    if(state.countries.includes(name))state.countries=state.countries.filter(n=>n!==name);
+    else if(state.countries.length<5)state.countries.push(name);
+    renderAll();
+  }
 
-    const leaders = [...rows].sort((a, b) => b.medals - a.medals).slice(0, 5);
-    rows.forEach((point) => {
-      const isLeader = leaders.includes(point);
-      const circle = element(svg, "circle", {
-        cx: x(point.gdp), cy: y(point.medals), r: isLeader ? 4.5 : 3.2,
-        fill: isLeader ? colors.green : colors.blue, opacity: isLeader ? .9 : .65
+  function drawCountryPills() {
+    const root=$("country-pills");root.replaceChildren();
+    state.countries.forEach((name,i)=>{
+      const pill=document.createElement("span");pill.className="country-pill";
+      pill.innerHTML=`<i style="background:${colors[i%colors.length]}"></i>${name}`;
+      pill.onclick=()=>toggleCountry(name);root.appendChild(pill);
+    });
+  }
+
+  function drawCountryTimeline(container) {
+    if(!state.countries.length)return empty(container,"Dodaj eno ali več držav.");
+    const width=520,height=220,m={top:18,right:16,bottom:34,left:42},s=svg(container,width,height);
+    const editions=data.editions.filter(e=>state.season==="All"||e.season===state.season);
+    const rows=editions.map(e=>e.year);const years=[...new Set(rows)].sort((a,b)=>a-b);
+    const all=state.countries.flatMap(n=>(data.countryTimeline[n]||[]).filter(r=>state.season==="All"||r.season===state.season).map(r=>r.total));
+    const max=Math.max(1,...all);
+    const x=yr=>m.left+years.indexOf(yr)*(width-m.left-m.right)/Math.max(1,years.length-1),y=v=>height-m.bottom-v/max*(height-m.top-m.bottom);
+    for(let i=0;i<=4;i++){const v=max*i/4,py=y(v);line(s,m.left,py,width-m.right,py);text(s,m.left-7,py+3,String(Math.round(v)),{anchor:"end"});}
+    state.countries.forEach(name=>{
+      const points=(data.countryTimeline[name]||[]).filter(r=>state.season==="All"||r.season===state.season).filter(r=>years.includes(r.year));
+      el(s,"polyline",{points:points.map(p=>`${x(p.year)},${y(p.total)}`).join(" "),fill:"none",stroke:countryColor(name),"stroke-width":2.5});
+      points.forEach(p=>{const c=el(s,"circle",{cx:x(p.year),cy:y(p.total),r:3,fill:countryColor(name)});el(c,"title",{},`${name}\n${p.year}: ${p.total} medalj`);});
+    });
+  }
+
+  function drawCountrySport(container) {
+    if(!state.countries.length)return empty(container,"Dodaj eno ali več držav.");
+    const edition=editionsFiltered()[0]||editionForGdp();
+    if(!edition)return empty(container,"Ni podatkov.");
+    const width=520,height=220,m={top:18,right:16,bottom:55,left:115},s=svg(container,width,height);
+    const names=[...new Set(state.countries.flatMap(n=>edition.sports.map(s=>s.name)))].slice(0,8);
+    const vals=names.map(name=>({name,value:Math.max(...state.countries.map(n=>edition.sportMatrix.find(s=>s.name===name)?.countries[n]?.total||0))}));
+    vals.sort((a,b)=>b.value-a.value||a.name.localeCompare(b.name));
+    const max=Math.max(1,...vals.map(v=>v.value)),plotW=width-m.left-m.right,rowH=(height-m.top-m.bottom)/Math.max(1,vals.length);
+    vals.forEach((r,i)=>{
+      const y=m.top+i*rowH+5;text(s,m.left-8,y+9,r.name,{anchor:"end",size:8});
+      let x=m.left;
+      state.countries.forEach((name,ci)=>{
+        const v=edition.sportMatrix.find(s=>s.name===r.name)?.countries[name]?.total||0, w=v/max*plotW/state.countries.length;
+        if(w>0)el(s,"rect",{x,y:y,width:w,height:10,rx:2,fill:countryColor(name)});
+        x+=plotW/state.countries.length;
       });
-      element(circle, "title", {}, `${point.name}: ${numberFormat.format(point.medals)} medaljnih dosežkov · BDP ${numberFormat.format(Math.round(point.gdp))} USD`);
-      if (isLeader) {
-        label(svg, x(point.gdp) + 7, y(point.medals) - 7, point.name, {
-          anchor: "start", fill: colors.ink, size: 9, weight: 600
-        });
+    });
+  }
+
+  function drawCountryGdp(container) {
+    if(!state.countries.length)return empty(container,"Dodaj eno ali več držav.");
+    const width=520,height=220,m={top:18,right:16,bottom:34,left:42},s=svg(container,width,height);
+    const series=state.countries.map(name=>({name,rows:(data.countryTimeline[name]||[]).filter(r=>r.year>=1960)}));
+    const points=series.flatMap(s=>s.rows.map(r=>({name:s.name,year:r.year})) );
+    const countryGdp=[];
+    state.countries.forEach(name=>{
+      data.editions.forEach(e=>e.gdpPoints.filter(p=>p.name===name).forEach(p=>countryGdp.push({name,year:e.year,gdp:p.gdp})));
+    });
+    if(!countryGdp.length)return empty(container,"Za izbrane države ni podatkov o BDP.");
+    const ys=countryGdp.map(p=>p.gdp),min=Math.floor(Math.log10(Math.min(...ys))),max=Math.ceil(Math.log10(Math.max(...ys)));
+    const y=v=>height-m.bottom-(Math.log10(v)-min)/Math.max(.001,max-min)*(height-m.top-m.bottom);
+    const years=[...new Set(countryGdp.map(p=>p.year))].sort((a,b)=>a-b);
+    const x=yr=>m.left+years.indexOf(yr)*(width-m.left-m.right)/Math.max(1,years.length-1);
+    for(let i=min;i<=max;i++){const py=y(10**i);line(s,m.left,py,width-m.right,py);text(s,m.left-7,py+3,i>=9?`$${10**(i-9)} mrd`:`$${nf.format(10**i/1e6)} mio`,{anchor:"end",size:8});}
+    state.countries.forEach(name=>{
+      const rr=countryGdp.filter(p=>p.name===name).sort((a,b)=>a.year-b.year);
+      el(s,"polyline",{points:rr.map(p=>`${x(p.year)},${y(p.gdp)}`).join(" "),fill:"none",stroke:countryColor(name),"stroke-width":2});
+      rr.forEach(p=>{const c=el(s,"circle",{cx:x(p.year),cy:y(p.gdp),r:2.5,fill:countryColor(name)});el(c,"title",{},`${name}\n${p.year}: ${nf.format(Math.round(p.gdp))} USD`);});
+    });
+  }
+
+  function drawCountryMedals(container) {
+    if(!state.countries.length)return empty(container,"Dodaj eno ali več držav.");
+    const width=520,height=220,m={top:18,right:16,bottom:34,left:100},s=svg(container,width,height);
+    const rows=state.countries.map(name=>{
+      const totals={gold:0,silver:0,bronze:0};
+      data.editions.forEach(e=>{const c=e.countries.find(v=>v.name===name);if(c){totals.gold+=c.gold;totals.silver+=c.silver;totals.bronze+=c.bronze;}});
+      return {name,...totals};
+    });
+    const max=Math.max(1,...rows.map(r=>r.gold+r.silver+r.bronze)),plotW=width-m.left-m.right,rowH=plotW/0+1;
+    rows.forEach((r,i)=>{
+      const y=m.top+i*42;text(s,m.left-8,y+10,r.name,{anchor:"end",size:9});
+      let x=m.left;
+      [["gold",palette.gold],["silver",palette.silver],["bronze",palette.bronze]].forEach(([k,c])=>{
+        const w=r[k]/max*plotW;if(w>0)el(s,"rect",{x,y,width:w,height:14,rx:2,fill:c});
+        x+=r[k]/max*plotW;
+      });
+    });
+  }
+
+  function syncSportControls() {
+    const sport=$("gdp-sport-filter"),event=$("gdp-event-filter");
+    if(sport)sport.value=state.sport;
+    if(event){
+      event.replaceChildren(new Option("Vse discipline","All"));
+      if(state.sport!=="All"){
+        const names=[...new Set(data.editions.flatMap(e=>e.events||[]).filter(e=>e.sport===state.sport).map(e=>e.name))].sort();
+        names.forEach(n=>event.add(new Option(n,n)));
       }
+      event.value=state.event;
+    }
+  }
+
+  function updateTimeline() {
+    const editions=data.editions.filter(e=>state.season==="All"||e.season===state.season);
+    const slider=$("edition-timeline");
+    slider.min=0;slider.max=Math.max(0,editions.length-1);
+    let index=editions.findIndex(e=>String(e.year)==state.year);
+    if(index<0&&state.year==="All")index=editions.length-1;
+    slider.value=Math.max(0,index);
+    $("timeline-year").textContent=index>=0&&editions[index]?String(editions[index].year):"Vsa leta";
+  }
+
+  function updateActiveFilters() {
+    const items=[];
+    if(state.season!=="All")items.push(state.season==="Summer"?"Poletne":"Zimske");
+    if(state.year!=="All")items.push(`${state.year}`);
+    if(state.sport!=="All")items.push(`Šport: ${state.sport}`);
+    if(state.event!=="All")items.push(`Disciplina: ${state.event}`);
+    if(state.countries.length)items.push(`Države: ${state.countries.join(", ")}`);
+    items.push(`Medalje: ${state.medal==="total"?"vse":state.medal==="gold"?"zlata":state.medal==="silver"?"srebrna":"bronasta"}`);
+    $("active-filters").innerHTML=items.map(v=>`<span class="active-filter">${v}</span>`).join("")+" <button id=\"reset-all\" class=\"text-button\" type=\"button\">Ponastavi</button>";
+    $("reset-all").onclick=resetAll;
+  }
+
+  function renderLinkedHighlights() {
+    drawGdp($("gdp-chart"));
+  }
+
+  function renderAll() {
+    const selected=editionsFiltered(),summary=aggregate(selected),trend=allSeasonEditions();
+    $("filter-summary").textContent=state.year==="All"?`Prikaz: ${selected.length} olimpijskih izdaj`:`Prikaz: ${state.year}`;
+    $("stat-participants").textContent=nf.format(summary.participants);
+    $("stat-medalists").textContent=nf.format(summary.medalistEntries);
+    $("stat-sports").textContent=nf.format(summary.sports.size);
+    $("stat-countries").textContent=nf.format(summary.countries.size);
+    drawParticipation($("participation-chart"),trend);
+    drawGender($("gender-chart"),summary);
+    drawCountries($("country-chart"),summary);
+    drawSports($("sport-chart"),summary);
+    drawAges($("age-chart"),summary);
+    drawGdp($("gdp-chart"));
+    drawMatrix();
+    drawCountryPills();
+    drawCountryTimeline($("country-timeline-chart"));
+    drawCountrySport($("country-sport-chart"));
+    drawCountryGdp($("country-gdp-chart"));
+    drawCountryMedals($("country-medal-chart"));
+    updateTimeline();
+    updateActiveFilters();
+  }
+
+  function resetAll() {
+    state.season="All";state.year="All";state.sport="All";state.event="All";state.medal="total";state.countries=[];
+    state.gdpScale="log";state.gdpSize=false;state.gdpTrend=false;
+    $("season-filter").value="All";$("year-filter").value="All";fillYearOptions();
+    $("gdp-medal-filter").value="total";$("gdp-sport-filter").value="All";$("gdp-scale-filter").value="log";$("gdp-size-toggle").checked=false;$("gdp-trend-toggle").checked=false;
+    syncSportControls();renderAll();
+  }
+
+  function initControls() {
+    const sports=[...new Set(data.editions.flatMap(e=>e.sports.map(s=>s.name)))].sort();
+    $("gdp-sport-filter").replaceChildren(new Option("Vsi športi","All"));
+    sports.forEach(s=>$("gdp-sport-filter").add(new Option(s,s)));
+    const countries=[...new Set(Object.keys(data.countryTimeline))].sort((a,b)=>a.localeCompare(b,"sl"));
+    $("country-options").replaceChildren();
+    countries.forEach(n=>$("country-options").appendChild(new Option(n,n)));
+    $("matrix-country").replaceChildren(new Option("Vse države",""));
+    countries.forEach(n=>$("matrix-country").add(new Option(n,n)));
+    $("season-filter").addEventListener("change",()=>{state.season=$("season-filter").value;fillYearOptions();state.year="All";renderAll();});
+    $("year-filter").addEventListener("change",()=>{state.year=$("year-filter").value;renderAll();});
+    $("gdp-medal-filter").addEventListener("change",()=>{state.medal=$("gdp-medal-filter").value;renderAll();});
+    $("gdp-sport-filter").addEventListener("change",()=>{state.sport=$("gdp-sport-filter").value;state.event="All";syncSportControls();renderAll();});
+    $("gdp-event-filter").addEventListener("change",()=>{state.event=$("gdp-event-filter").value;renderAll();});
+    $("gdp-scale-filter").addEventListener("change",()=>{state.gdpScale=$("gdp-scale-filter").value;renderAll();});
+    $("gdp-size-toggle").addEventListener("change",()=>{state.gdpSize=$("gdp-size-toggle").checked;renderAll();});
+    $("gdp-trend-toggle").addEventListener("change",()=>{state.gdpTrend=$("gdp-trend-toggle").checked;renderAll();});
+    $("gdp-clear-selection").onclick=()=>{state.countries=[];renderAll();};
+    $("country-clear-selection").onclick=()=>{state.countries=[];renderAll();};
+    $("country-add").onclick=()=>{
+      const name=$("country-search").value.trim();
+      if(name&&data.countryTimeline[name]&&state.countries.length<5&&!state.countries.includes(name)){state.countries.push(name);$("country-search").value="";renderAll();}
+    };
+    $("country-search").addEventListener("keydown",e=>{if(e.key==="Enter")$("country-add").click();});
+    $("matrix-mode").addEventListener("change",drawMatrix);
+    $("matrix-country").addEventListener("change",drawMatrix);
+    $("matrix-search").addEventListener("input",drawMatrix);
+    $("matrix-sort").addEventListener("change",drawMatrix);
+    $("matrix-metric").addEventListener("change",drawMatrix);
+    $("edition-timeline").addEventListener("input",()=>{
+      const editions=data.editions.filter(e=>state.season==="All"||e.season===state.season);
+      const e=editions[Number($("edition-timeline").value)];if(e){state.year=String(e.year);$("year-filter").value=state.year;renderAll();}
     });
-    const note = document.createElement("p");
-    note.className = "chart-footnote";
-    note.textContent = `Izdaja ${referenceYear} · ${rows.length} držav z razpoložljivimi podatki o BDP${year === "All" ? " (zadnja razpoložljiva izdaja)" : ""}.`;
-    container.appendChild(note);
+    let timer=null;
+    $("timeline-play").onclick=()=>{
+      if(timer){clearInterval(timer);timer=null;$("timeline-play").textContent="Predvajaj";return;}
+      $("timeline-play").textContent="Zaustavi";
+      const currentEditions=data.editions.filter(e=>state.season==="All"||e.season===state.season);
+      if(state.year==="All") state.year=String(currentEditions[0].year);
+      timer=setInterval(()=>{
+        const editions=data.editions.filter(e=>state.season==="All"||e.season===state.season);
+        let i=editions.findIndex(e=>String(e.year)==state.year);
+        i=i<0?0:Math.min(editions.length-1,i+1);
+        state.year=String(editions[i].year);$("year-filter").value=state.year;renderAll();
+        if(i===editions.length-1){clearInterval(timer);timer=null;$("timeline-play").textContent="Predvajaj";}
+      },650);
+    };
   }
 
-  function render() {
-    const selected = currentEditions();
-    const trend = seasonEditions();
-    const summary = aggregate(selected);
-    const year = yearFilter.value;
-    const seasonText = seasonFilter.value === "Summer"
-      ? "poletnih"
-      : seasonFilter.value === "Winter" ? "zimskih" : "";
-    const seasonName = seasonFilter.value === "Summer"
-      ? "Poletne"
-      : seasonFilter.value === "Winter" ? "Zimske" : "";
-
-    document.getElementById("filter-summary").textContent = year === "All"
-      ? `Prikaz: ${numberFormat.format(selected.length)}${seasonText ? ` ${seasonText}` : ""} olimpijskih izdaj`
-      : `Prikaz: ${seasonName ? `${seasonName} olimpijske igre · ` : ""}${year}`;
-    document.getElementById("stat-participants").textContent = numberFormat.format(summary.participants);
-    document.getElementById("stat-medalists").textContent = numberFormat.format(summary.medalistEntries);
-    document.getElementById("stat-sports").textContent = numberFormat.format(summary.sports.size);
-    document.getElementById("stat-countries").textContent = numberFormat.format(summary.countries.size);
-
-    drawParticipation(document.getElementById("participation-chart"), trend, year);
-    drawGender(document.getElementById("gender-chart"), summary);
-    drawCountries(document.getElementById("country-chart"), summary);
-    drawSports(document.getElementById("sport-chart"), summary);
-    drawAges(document.getElementById("age-chart"), summary);
-    drawGdp(document.getElementById("gdp-chart"), selected, year);
-  }
-
-  seasonFilter.addEventListener("change", () => {
-    fillYearOptions();
-    render();
-  });
-  yearFilter.addEventListener("change", render);
-
+  initControls();
   fillYearOptions();
-  render();
+  syncSportControls();
+  renderAll();
 })();
