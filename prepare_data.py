@@ -1,14 +1,15 @@
 import csv
 import json
-from collections import Counter, defaultdict
 from pathlib import Path
+
+import pandas as pd
 
 
 ROOT = Path(__file__).resolve().parent
 DATA_DIR = ROOT / "data"
 OUTPUT = ROOT / "olympics-data.js"
-MEDALS = ("Gold", "Silver", "Bronze")
-AGE_GROUPS = (
+MEDALS = ["Gold", "Silver", "Bronze"]
+AGE_GROUPS = [
     ("<15", 0, 15),
     ("15–19", 15, 20),
     ("20–24", 20, 25),
@@ -16,428 +17,362 @@ AGE_GROUPS = (
     ("30–34", 30, 35),
     ("35–39", 35, 40),
     ("40+", 40, 1000),
-)
+]
 
-# These NOCs identify historical delegations or federations rather than one
-# comparable modern country. They are excluded from GDP comparisons.
 AMBIGUOUS_GDP_NOCS = {
     "ANZ", "BOH", "EUN", "FRG", "GDR", "SAA", "SCG", "TCH", "URS",
     "UAR", "WIF", "YUG", "YAR", "YMD", "RHO", "NBO", "NFL", "CRT",
     "IOA", "ROT", "UNK",
 }
 
+COUNTRY_ALIASES = {
+    "Antigua": "Antigua and Barbuda",
+    "Bahamas": "Bahamas, The",
+    "Boliva": "Bolivia",
+    "Brunei": "Brunei Darussalam",
+    "Cape Verde": "Cabo Verde",
+    "Czech Republic": "Czechia",
+    "Democratic Republic of the Congo": "Congo, Dem. Rep.",
+    "Egypt": "Egypt, Arab Rep.",
+    "Gambia": "Gambia, The",
+    "Ivory Coast": "Cote d'Ivoire",
+    "Kyrgyzstan": "Kyrgyz Republic",
+    "Laos": "Lao PDR",
+    "Macedonia": "North Macedonia",
+    "Micronesia": "Micronesia, Fed. St. St.",
+    "North Korea": "Korea, Dem. People's Rep.",
+    "Republic of Congo": "Congo, Rep.",
+    "Russia": "Russian Federation",
+    "Saint Kitts": "St. Kitts and Nevis",
+    "Saint Vincent": "St. Vincent and the Grenadines",
+    "Slovakia": "Slovak Republic",
+    "South Korea": "Korea, Rep.",
+    "Swaziland": "Eswatini",
+    "Syria": "Syrian Arab Republic",
+    "Taiwan": "Taiwan, China",
+    "Trinidad": "Trinidad and Tobago",
+    "Turkey": "Turkiye",
+    "UK": "United Kingdom",
+    "USA": "United States",
+    "Venezuela": "Venezuela, RB",
+    "Yemen": "Yemen, Rep.",
+    "Hong Kong": "Hong Kong SAR, China",
+}
+
 
 def normalize_name(value):
-    normalized = "".join(character.lower() for character in value if character.isalnum())
-    return normalized
+    return "".join(char.lower() for char in str(value) if char.isalnum())
 
 
 def read_noc_regions():
-    with (DATA_DIR / "noc_regions.csv").open(encoding="utf-8-sig", newline="") as file:
-        mapping = {row["NOC"]: row["region"] for row in csv.DictReader(file)}
-
-    # Modern NOCs and regional delegations should resolve to useful GDP names.
+    mapping = pd.read_csv(
+        DATA_DIR / "noc_regions.csv", encoding="utf-8-sig"
+    ).set_index("NOC")["region"].fillna("").to_dict()
     mapping.update({
-        "SGP": "Singapore",
-        "SIN": "Singapore",
-        "HKG": "Hong Kong",
-        "MAL": "Malaysia",
-        "MAS": "Malaysia",
+        "SGP": "Singapore", "SIN": "Singapore",
+        "HKG": "Hong Kong", "MAL": "Malaysia", "MAS": "Malaysia",
     })
     return mapping
 
 
-def read_gdp():
-    path = DATA_DIR / "API_NY.GDP.MKTP.CD_DS2_en_csv_v2_59541.csv"
-    with path.open(encoding="utf-8-sig", newline="") as file:
-        rows = csv.reader(file)
-        header = next(row for row in rows if "Country Name" in row and "Country Code" in row)
-        year_columns = {
-            int(value): index
-            for index, value in enumerate(header)
-            if value.isdigit() and len(value) == 4
-        }
-        country_values = {}
-        for row in rows:
-            if len(row) <= max(year_columns.values(), default=0) or not row[0]:
-                continue
-            country_values[row[0]] = row
+def read_world_bank(filename):
+    data = pd.read_csv(DATA_DIR / filename, skiprows=4)
+    year_columns = [column for column in data.columns if str(column).isdigit()]
+    values = data[["Country Name"] + year_columns].set_index("Country Name")
+    values.columns = values.columns.astype(int)
+    values = values.apply(pd.to_numeric, errors="coerce")
+    return values
 
-    aliases = {
-        "Antigua": "Antigua and Barbuda",
-        "Bahamas": "Bahamas, The",
-        "Boliva": "Bolivia",
-        "Brunei": "Brunei Darussalam",
-        "Cape Verde": "Cabo Verde",
-        "Czech Republic": "Czechia",
-        "Democratic Republic of the Congo": "Congo, Dem. Rep.",
-        "Egypt": "Egypt, Arab Rep.",
-        "Gambia": "Gambia, The",
-        "Ivory Coast": "Cote d'Ivoire",
-        "Kyrgyzstan": "Kyrgyz Republic",
-        "Laos": "Lao PDR",
-        "Macedonia": "North Macedonia",
-        "Micronesia": "Micronesia, Fed. St. St.",
-        "North Korea": "Korea, Dem. People's Rep.",
-        "Republic of Congo": "Congo, Rep.",
-        "Russia": "Russian Federation",
-        "Saint Kitts": "St. Kitts and Nevis",
-        "Saint Vincent": "St. Vincent and the Grenadines",
-        "Slovakia": "Slovak Republic",
-        "South Korea": "Korea, Rep.",
-        "Swaziland": "Eswatini",
-        "Syria": "Syrian Arab Republic",
-        "Taiwan": "Taiwan, China",
-        "Trinidad": "Trinidad and Tobago",
-        "Turkey": "Turkiye",
-        "UK": "United Kingdom",
-        "USA": "United States",
-        "Venezuela": "Venezuela, RB",
-        "Yemen": "Yemen, Rep.",
-        "Hong Kong": "Hong Kong SAR, China",
+
+def read_gdp():
+    gdp = read_world_bank("API_NY.GDP.MKTP.CD_DS2_en_csv_v2_59541.csv")
+    country_lookup = {
+        normalize_name(name): name
+        for name in gdp.index
     }
-    country_lookup = {normalize_name(name): name for name in country_values}
-    aliases = {normalize_name(key): value for key, value in aliases.items()}
 
     def country_for_region(region):
-        country = aliases.get(normalize_name(region), region)
+        country = COUNTRY_ALIASES.get(region, region)
         return country_lookup.get(normalize_name(country))
 
-    values_by_country = {}
-    for country, row in country_values.items():
-        values_by_country[country] = {
-            year: float(row[index])
-            for year, index in year_columns.items()
-            if row[index] not in ("", "NA", "..")
-        }
-
-    code_lookup = {}
-    with (DATA_DIR / "Metadata_Country_API_NY.GDP.MKTP.CD_DS2_en_csv_v2_59541.csv").open(
-        encoding="utf-8-sig", newline=""
-    ) as file:
-        for row in csv.DictReader(file):
-            if row.get("TableName") and row.get("Country Code"):
-                code_lookup[normalize_name(row["TableName"])] = row["Country Code"]
-
-    return country_for_region, values_by_country, code_lookup
-
-
-def read_world_bank_values(filename):
-    values_by_country = {}
-    with (DATA_DIR / filename).open(encoding="utf-8-sig", newline="") as file:
-        rows = csv.reader(file)
-        header = next(row for row in rows if "Country Name" in row and "Country Code" in row)
-        year_columns = {
-            int(value): index
-            for index, value in enumerate(header)
-            if value.isdigit() and len(value) == 4
-        }
-        for row in rows:
-            if len(row) <= max(year_columns.values(), default=0) or not row[0]:
-                continue
-            values_by_country[row[0]] = {
-                year: float(row[index])
-                for year, index in year_columns.items()
-                if row[index] not in ("", "NA", "..")
-            }
-    return values_by_country
-
-
-def empty_edition(year, season):
-    return {
-        "year": year,
-        "season": season,
-        "participants": set(),
-        "men": set(),
-        "women": set(),
-        "ageGroups": [0] * len(AGE_GROUPS),
-        "ageEntries": 0,
-        "sports": set(),
-        "events": set(),
-        "nocs": set(),
-        "medalistEntries": 0,
-        "countryAthletes": defaultdict(set),
-        "sportAthletes": defaultdict(set),
-        "eventAthletes": defaultdict(set),
-        "sportEvents": defaultdict(set),
-        "sportCountryAthletes": defaultdict(set),
-        "eventCountryAthletes": defaultdict(set),
-        "countryNocs": defaultdict(set),
-        "medalAwards": set(),
+    metadata = pd.read_csv(
+        DATA_DIR / "Metadata_Country_API_NY.GDP.MKTP.CD_DS2_en_csv_v2_59541.csv",
+        encoding="utf-8-sig",
+    )
+    country_codes = {
+        normalize_name(row["TableName"]): row["Country Code"]
+        for _, row in metadata.dropna(subset=["TableName", "Country Code"]).iterrows()
     }
+    return country_for_region, gdp, country_codes
 
 
 def edition_id(year, season):
     return f"{year}-{season.lower()}"
 
 
-def read_medal_team_sizes():
-    """Count distinct athletes in each medal result.
+def medals_per_million(medals, population):
+    return medals / population * 1000000 if population and population > 0 else None
 
-    A result with more than one athlete is a team award. This handles
-    bobsleigh, sailing, relays and team sports even when event names do not
-    contain a team keyword.
-    """
-    athletes_by_result = defaultdict(set)
-    with (DATA_DIR / "athlete_events.csv").open(encoding="utf-8-sig", newline="") as file:
-        for row in csv.DictReader(file):
-            if row["Medal"] not in MEDALS:
-                continue
-            result_key = (
-                int(row["Year"]),
-                row["Season"],
-                row["NOC"],
-                row["Sport"],
-                row["Event"],
-                row["Medal"],
-                row["Team"],
-            )
-            athletes_by_result[result_key].add(row["ID"])
-    return {
-        result_key: len(athlete_ids)
-        for result_key, athlete_ids in athletes_by_result.items()
-    }
+
+def medals_per_100_athletes(medals, athletes):
+    return medals / athletes * 100 if athletes and athletes > 0 else None
+
+
+def gdp_per_capita(gdp, population):
+    return gdp / population if gdp is not None and population and population > 0 else None
 
 
 def is_team_medal(team_sizes, year, season, noc, sport, event, medal, team):
     return team_sizes.get((year, season, noc, sport, event, medal, team), 1) > 1
 
 
-def medals_per_million(medals, population):
-    if population is None or population <= 0:
+def age_group(age):
+    if pd.isna(age):
         return None
-    return medals / population * 1000000
-
-
-def medals_per_100_athletes(medals, athletes):
-    if athletes is None or athletes <= 0:
-        return None
-    return medals / athletes * 100
-
-
-def gdp_per_capita(gdp, population):
-    if gdp is None or population is None or population <= 0:
-        return None
-    return gdp / population
+    age = int(age)
+    for index, (_, lower, upper) in enumerate(AGE_GROUPS):
+        if lower <= age < upper:
+            return index
+    return None
 
 
 def main():
     noc_regions = read_noc_regions()
-    country_for_region, gdp_values, country_codes = read_gdp()
-    population_values = read_world_bank_values(
+    country_for_region, gdp, country_codes = read_gdp()
+    population = read_world_bank(
         "API_SP.POP.TOTL_DS2_en_csv_v2_66.csv"
     )
-    team_sizes = read_medal_team_sizes()
-    editions = {}
-    distinct_athletes = set()
-    row_count = 0
 
-    with (DATA_DIR / "athlete_events.csv").open(encoding="utf-8-sig", newline="") as file:
-        for row in csv.DictReader(file):
-            row_count += 1
-            year = int(row["Year"])
-            season = row["Season"]
-            edition = editions.setdefault((year, season), empty_edition(year, season))
-            athlete_id = row["ID"]
-            distinct_athletes.add(athlete_id)
-            region = noc_regions.get(row["NOC"], row["NOC"])
+    data = pd.read_csv(DATA_DIR / "athlete_events.csv", encoding="utf-8-sig")
+    data["Region"] = data["NOC"].map(noc_regions).fillna(data["NOC"])
+    data["AgeGroup"] = data["Age"].apply(
+        lambda value: age_group(value) if str(value) not in ("", "NA") else None
+    )
 
-            edition["participants"].add(athlete_id)
-            edition["countryAthletes"][region].add(athlete_id)
-            edition["countryNocs"][region].add(row["NOC"])
-            edition["sportAthletes"][row["Sport"]].add(athlete_id)
-            edition["eventAthletes"][(row["Sport"], row["Event"])].add(athlete_id)
-            edition["sportEvents"][row["Sport"]].add(row["Event"])
-            edition["sportCountryAthletes"][(row["Sport"], region)].add(athlete_id)
-            edition["eventCountryAthletes"][(row["Sport"], row["Event"], region)].add(athlete_id)
+    medal_rows = data[data["Medal"].isin(MEDALS)].copy()
+    team_keys = ["Year", "Season", "NOC", "Sport", "Event", "Medal", "Team"]
+    team_sizes_frame = (
+        medal_rows.groupby(team_keys, dropna=False)["ID"]
+        .nunique()
+        .rename("TeamSize")
+        .reset_index()
+    )
+    medal_rows = medal_rows.merge(team_sizes_frame, on=team_keys, how="left")
+    medal_rows["AwardKey"] = medal_rows.apply(
+        lambda row: row["Team"] if row["TeamSize"] > 1
+        else "athlete:" + str(row["ID"]),
+        axis=1,
+    )
+    medal_awards = medal_rows[
+        ["Year", "Season", "NOC", "Region", "Sport", "Event", "Medal", "AwardKey"]
+    ].drop_duplicates()
 
-            if row["Sex"] == "M":
-                edition["men"].add(athlete_id)
-            elif row["Sex"] == "F":
-                edition["women"].add(athlete_id)
-
-            edition["sports"].add(row["Sport"])
-            edition["events"].add((row["Sport"], row["Event"]))
-            edition["nocs"].add(row["NOC"])
-
-            if row["Age"] not in ("", "NA"):
-                age = int(row["Age"])
-                edition["ageEntries"] += 1
-                for index, (_, lower, upper) in enumerate(AGE_GROUPS):
-                    if lower <= age < upper:
-                        edition["ageGroups"][index] += 1
-                        break
-
-            medal = row["Medal"]
-            if medal in MEDALS:
-                edition["medalistEntries"] += 1
-                team_medal = is_team_medal(
-                    team_sizes, year, season, row["NOC"], row["Sport"],
-                    row["Event"], medal, row["Team"],
-                )
-                award_key = row["Team"] if team_medal else "athlete:" + athlete_id
-                edition["medalAwards"].add(
-                    (row["NOC"], region, row["Sport"], row["Event"], medal, award_key)
-                )
-
-    country_timeline = defaultdict(lambda: defaultdict(lambda: {
-        "editions": 0,
-        "gold": 0,
-        "silver": 0,
-        "bronze": 0,
-        "athletes": set(),
-    }))
-    sport_timeline = defaultdict(list)
-    event_timeline = defaultdict(list)
-
+    country_timeline = {}
+    sport_timeline = {}
+    event_timeline = {}
     prepared_editions = []
-    for (year, season), edition in sorted(editions.items()):
-        awards_by_country = defaultdict(Counter)
-        awards_by_sport = Counter()
-        sport_awards_by_country = defaultdict(Counter)
-        event_awards_by_country = defaultdict(Counter)
 
-        for noc, region, sport, event, medal, award_key in edition["medalAwards"]:
-            awards_by_country[region][medal] += 1
-            awards_by_sport[sport] += 1
-            sport_awards_by_country[(sport, region)][medal] += 1
-            event_awards_by_country[(sport, event, region)][medal] += 1
+    edition_frames = dict(tuple(data.groupby(["Year", "Season"], sort=False)))
+    award_frames = dict(tuple(medal_awards.groupby(["Year", "Season"], sort=False)))
+    for (year, season), edition in sorted(
+        edition_frames.items(),
+        key=lambda item: (item[0][0], item[0][1]),
+    ):
+        awards = award_frames.get((year, season), medal_awards.iloc[0:0])
 
-        countries = []
-        for name, counts in awards_by_country.items():
-            countries.append({
-                "name": name,
-                "gold": counts["Gold"],
-                "silver": counts["Silver"],
-                "bronze": counts["Bronze"],
-                "total": sum(counts.values()),
+        participants = set(edition["ID"].dropna())
+        men = set(edition.loc[edition["Sex"] == "M", "ID"].dropna())
+        women = set(edition.loc[edition["Sex"] == "F", "ID"].dropna())
+
+        age_groups = [0] * len(AGE_GROUPS)
+        for index, count in edition["AgeGroup"].dropna().value_counts().items():
+            age_groups[int(index)] = int(count)
+
+        country_awards = (
+            awards.groupby(["Region", "Medal"])
+            .size()
+            .unstack(fill_value=0)
+            .reindex(columns=MEDALS, fill_value=0)
+        )
+        country_awards_dict = {
+            region: {
+                medal: int(values[medal])
+                for medal in MEDALS
+            }
+            for region, values in country_awards.to_dict("index").items()
+        }
+        country_participants = edition.groupby("Region")["ID"].apply(
+            lambda ids: set(ids.dropna())
+        )
+        countries = [
+            {
+                "name": region,
+                "gold": country_awards_dict.get(region, {}).get("Gold", 0),
+                "silver": country_awards_dict.get(region, {}).get("Silver", 0),
+                "bronze": country_awards_dict.get(region, {}).get("Bronze", 0),
+                "total": sum(country_awards_dict.get(region, {}).values()),
+            }
+            for region in country_awards.index
+        ] if len(country_awards) else []
+        countries.sort(key=lambda row: (-row["total"], row["name"]))
+
+        for region, ids in country_participants.items():
+            by_year = country_timeline.setdefault(region, {})
+            counts = country_awards_dict.get(region, {})
+            row = by_year.setdefault((year, season), {
+                "participants": set(),
+                "gold": 0, "silver": 0, "bronze": 0,
             })
-        countries.sort(key=lambda item: (-item["total"], item["name"]))
+            row["participants"].update(ids)
+            row["gold"] += counts.get("Gold", 0)
+            row["silver"] += counts.get("Silver", 0)
+            row["bronze"] += counts.get("Bronze", 0)
 
-        for name, athletes in edition["countryAthletes"].items():
-            country_timeline[name][(year, season)]["editions"] += 1
-            country_timeline[name][(year, season)]["athletes"].update(athletes)
-            counts = awards_by_country[name]
-            country_timeline[name][(year, season)]["gold"] += counts["Gold"]
-            country_timeline[name][(year, season)]["silver"] += counts["Silver"]
-            country_timeline[name][(year, season)]["bronze"] += counts["Bronze"]
-
+        sport_awards = (
+            awards.groupby(["Sport", "Medal"]).size()
+            .unstack(fill_value=0)
+            .reindex(columns=MEDALS, fill_value=0)
+        )
+        sport_totals = sport_awards.sum(axis=1).to_dict()
         sports = [
             {
-                "name": name,
-                "total": awards_by_sport[name],
-                "athletes": len(edition["sportAthletes"][name]),
-                "events": len(edition["sportEvents"][name]),
+                "name": sport,
+                "total": int(sport_totals[sport]),
+                "athletes": int(edition.loc[edition["Sport"] == sport, "ID"].nunique()),
+                "events": int(edition.loc[edition["Sport"] == sport, "Event"].nunique()),
             }
-            for name in edition["sports"]
+            for sport in sorted(edition["Sport"].unique())
         ]
-        sports.sort(key=lambda item: (-item["total"], item["name"]))
+        sports.sort(key=lambda row: (-row["total"], row["name"]))
 
-        events = [
-            {
+        events = []
+        event_awards = (
+            awards.groupby(["Sport", "Event", "Medal"]).size()
+            .unstack(fill_value=0)
+            .reindex(columns=MEDALS, fill_value=0)
+        )
+        event_awards_dict = {
+            key: sum(values.values())
+            for key, values in event_awards.to_dict("index").items()
+        }
+        event_country_participants = edition.groupby(
+            ["Sport", "Event", "Region"]
+        )["ID"].nunique()
+        event_country_awards = (
+            awards.groupby(["Sport", "Event", "Region", "Medal"]).size()
+            .unstack(fill_value=0)
+            .reindex(columns=MEDALS, fill_value=0)
+        )
+        event_country_awards_dict = {
+            key: {
+                medal: int(values[medal])
+                for medal in MEDALS
+            }
+            for key, values in event_country_awards.to_dict("index").items()
+        }
+        event_country_states = {}
+        for (sport, event, region), athlete_count in event_country_participants.items():
+            counts = event_country_awards_dict.get((sport, event, region), {})
+            event_country_states.setdefault((sport, event), {})[region] = [
+                int(athlete_count),
+                counts.get("Gold", 0),
+                counts.get("Silver", 0),
+                counts.get("Bronze", 0),
+            ]
+        for (sport, event), event_data in edition.groupby(["Sport", "Event"], sort=True):
+            medal_counts = event_awards_dict.get((sport, event), 0)
+            events.append({
                 "sport": sport,
                 "name": event,
-                "athletes": len(edition["eventAthletes"][(sport, event)]),
-                "medals": sum(
-                    sum(counts.values())
-                    for (s, e, _), counts in event_awards_by_country.items()
-                    if s == sport and e == event
-                ),
-                "countries": {
-                    country: [
-                        len(edition["eventCountryAthletes"][(sport, event, country)]),
-                        event_awards_by_country[(sport, event, country)]["Gold"],
-                        event_awards_by_country[(sport, event, country)]["Silver"],
-                        event_awards_by_country[(sport, event, country)]["Bronze"],
-                    ]
-                    for country in edition["countryAthletes"]
-                    if (sport, event, country) in edition["eventCountryAthletes"]
-                },
-            }
-            for sport, event in edition["events"]
-        ]
-        events.sort(key=lambda item: (item["sport"], item["name"]))
+                "athletes": int(event_data["ID"].nunique()),
+                "medals": int(medal_counts),
+                "countries": event_country_states.get((sport, event), {}),
+            })
 
         sport_rows = []
-        for sport in sorted(edition["sports"]):
-            athletes = len(edition["sportAthletes"][sport])
-            medals = awards_by_sport[sport]
-            country_states = {}
-            for country in edition["countryAthletes"]:
-                if (sport, country) not in edition["sportCountryAthletes"]:
-                    continue
-                counts = sport_awards_by_country[(sport, country)]
-                country_states[country] = [
-                    len(edition["sportCountryAthletes"][(sport, country)]),
-                    counts["Gold"],
-                    counts["Silver"],
-                    counts["Bronze"],
-                ]
+        sport_country_participants = edition.groupby(["Sport", "Region"])["ID"].nunique()
+        sport_country_awards = (
+            awards.groupby(["Sport", "Region", "Medal"]).size()
+            .unstack(fill_value=0)
+            .reindex(columns=MEDALS, fill_value=0)
+        )
+        sport_country_awards_dict = {
+            key: {
+                medal: int(values[medal])
+                for medal in MEDALS
+            }
+            for key, values in sport_country_awards.to_dict("index").items()
+        }
+        sport_country_states = {}
+        for (sport, region), athlete_count in sport_country_participants.items():
+            counts = sport_country_awards_dict.get((sport, region), {})
+            sport_country_states.setdefault(sport, {})[region] = [
+                int(athlete_count),
+                counts.get("Gold", 0),
+                counts.get("Silver", 0),
+                counts.get("Bronze", 0),
+            ]
+        for sport in sorted(edition["Sport"].unique()):
+            sport_data = edition[edition["Sport"] == sport]
             sport_rows.append({
                 "name": sport,
-                "athletes": athletes,
-                "medals": medals,
-                "events": len(edition["sportEvents"][sport]),
-                "countries": country_states,
+                "athletes": int(sport_data["ID"].nunique()),
+                "medals": int(sport_totals.get(sport, 0)),
+                "events": int(sport_data["Event"].nunique()),
+                "countries": sport_country_states.get(sport, {}),
             })
-            sport_timeline[sport].append({
-                "year": year,
-                "season": season,
-                "athletes": athletes,
-                "medals": medals,
-                "events": len(edition["sportEvents"][sport]),
+            sport_timeline.setdefault(sport, []).append({
+                "year": year, "season": season,
+                "athletes": int(sport_data["ID"].nunique()),
+                "medals": int(sport_totals.get(sport, 0)),
+                "events": int(sport_data["Event"].nunique()),
             })
 
-            event_timeline[(sport, event)].append({
-                "year": year,
-                "season": season,
-                "athletes": len(edition["eventAthletes"][(sport, event)]),
-                "medals": medals,
+        for (sport, event), event_data in edition.groupby(["Sport", "Event"], sort=True):
+            medal_counts = event_awards_dict.get((sport, event), 0)
+            event_timeline.setdefault((sport, event), []).append({
+                "year": year, "season": season,
+                "athletes": int(event_data["ID"].nunique()),
+                "medals": int(medal_counts),
             })
 
         gdp_points = []
-        gdp_valid_count = 0
-        gdp_excluded_count = 0
-        gdp_missing_count = 0
-        population_valid_count = 0
-        gdp_per_capita_valid_count = 0
-        participating_country_count = len(edition["countryAthletes"])
-
-        for country_name, country_athletes in edition["countryAthletes"].items():
-            country_nocs = edition["countryNocs"][country_name]
-            if country_nocs and country_nocs.issubset(AMBIGUOUS_GDP_NOCS):
+        participating_country_count = len(country_participants)
+        gdp_valid_count = gdp_excluded_count = gdp_missing_count = 0
+        population_valid_count = gdp_per_capita_valid_count = 0
+        for region, athletes in country_participants.items():
+            region_nocs = set(edition.loc[edition["Region"] == region, "NOC"])
+            if region_nocs and region_nocs.issubset(AMBIGUOUS_GDP_NOCS):
                 gdp_excluded_count += 1
                 continue
-            gdp_country = country_for_region(country_name)
-            gdp = gdp_values.get(gdp_country, {}).get(year) if gdp_country else None
-            if gdp is None:
+            gdp_country = country_for_region(region)
+            gdp_value = gdp.at[gdp_country, year] if gdp_country in gdp.index and year in gdp.columns and pd.notna(gdp.at[gdp_country, year]) else None
+            if gdp_value is None:
                 gdp_missing_count += 1
                 continue
-            medal_counts = awards_by_country[country_name]
-            athlete_count = len(country_athletes)
-            population = population_values.get(gdp_country, {}).get(year) if gdp_country else None
-            if population is not None and population > 0:
+            population_value = population.at[gdp_country, year] if gdp_country in population.index and year in population.columns and pd.notna(population.at[gdp_country, year]) else None
+            if population_value is not None and population_value > 0:
                 population_valid_count += 1
-            medal_total = sum(medal_counts.values())
-            gdp_per_capita_value = gdp_per_capita(gdp, population)
+            counts = country_awards_dict.get(region, {})
+            medal_total = sum(counts.values())
+            athlete_count = len(athletes)
+            gdp_per_capita_value = gdp_per_capita(gdp_value, population_value)
             if gdp_per_capita_value is not None:
                 gdp_per_capita_valid_count += 1
             gdp_points.append({
-                "noc": ",".join(sorted(country_nocs)),
-                "name": country_name,
+                "noc": ",".join(sorted(region_nocs)),
+                "name": region,
                 "iso3": country_codes.get(normalize_name(gdp_country)),
-                "gdp": gdp,
+                "gdp": float(gdp_value),
                 "gdpPerCapita": gdp_per_capita_value,
-                "population": population,
-                "gold": medal_counts["Gold"],
-                "silver": medal_counts["Silver"],
-                "bronze": medal_counts["Bronze"],
+                "population": population_value,
+                "gold": int(counts.get("Gold", 0)),
+                "silver": int(counts.get("Silver", 0)),
+                "bronze": int(counts.get("Bronze", 0)),
                 "medals": medal_total,
                 "athletes": athlete_count,
-                "medalsPerMillion": medals_per_million(medal_total, population),
-                "medalsPer100Athletes": medals_per_100_athletes(
-                    medal_total, athlete_count
-                ),
+                "medalsPerMillion": medals_per_million(medal_total, population_value),
+                "medalsPer100Athletes": medals_per_100_athletes(medal_total, athlete_count),
             })
             gdp_valid_count += 1
 
@@ -445,15 +380,15 @@ def main():
             "editionId": edition_id(year, season),
             "year": year,
             "season": season,
-            "participants": len(edition["participants"]),
-            "men": len(edition["men"]),
-            "women": len(edition["women"]),
-            "ageGroups": edition["ageGroups"],
-            "ageEntries": edition["ageEntries"],
-            "sportsCount": len(edition["sports"]),
-            "eventsCount": len(edition["events"]),
-            "nocsCount": len(edition["nocs"]),
-            "medalistEntries": edition["medalistEntries"],
+            "participants": len(participants),
+            "men": len(men),
+            "women": len(women),
+            "ageGroups": age_groups,
+            "ageEntries": int(edition["AgeGroup"].notna().sum()),
+            "sportsCount": int(edition["Sport"].nunique()),
+            "eventsCount": int(edition[["Sport", "Event"]].drop_duplicates().shape[0]),
+            "nocsCount": int(edition["NOC"].nunique()),
+            "medalistEntries": int(edition["Medal"].isin(MEDALS).sum()),
             "countries": countries,
             "sports": sports,
             "events": events,
@@ -471,46 +406,28 @@ def main():
         })
 
     country_timeline_payload = {}
-    for country in sorted(country_timeline):
-        country_timeline_payload[country] = [
-            {
+    for region in sorted(country_timeline):
+        country_timeline_payload[region] = []
+        for (year, season), values in sorted(country_timeline[region].items()):
+            country_timeline_payload[region].append({
                 "year": year,
                 "season": season,
                 "editionId": edition_id(year, season),
-                "participants": len(values["athletes"]),
+                "participants": len(values["participants"]),
                 "gold": values["gold"],
                 "silver": values["silver"],
                 "bronze": values["bronze"],
                 "total": values["gold"] + values["silver"] + values["bronze"],
-            }
-            for (year, season), values in sorted(country_timeline[country].items())
-        ]
-
-    sport_timeline_payload = {
-        name: rows
-        for name, rows in sorted(sport_timeline.items())
-    }
-    event_timeline_payload = [
-        {
-            "sport": sport,
-            "name": event,
-            "timeline": rows,
-        }
-        for (sport, event), rows in sorted(event_timeline.items())
-    ]
+            })
 
     payload = {
         "source": {
-            "athleteRows": row_count,
-            "distinctAthletes": len(distinct_athletes),
-            "firstYear": min(edition["year"] for edition in prepared_editions),
-            "lastYear": max(edition["year"] for edition in prepared_editions),
+            "athleteRows": len(data),
+            "distinctAthletes": int(data["ID"].nunique()),
+            "firstYear": int(data["Year"].min()),
+            "lastYear": int(data["Year"].max()),
             "editionCount": len(prepared_editions),
-            "sportCount": len({
-                sport
-                for edition in editions.values()
-                for sport in edition["sports"]
-            }),
+            "sportCount": int(data["Sport"].nunique()),
             "nocCount": len(noc_regions),
             "gdpIndicator": "GDP (current US$)",
             "populationIndicator": "Population, total (SP.POP.TOTL)",
@@ -518,8 +435,11 @@ def main():
         "ageGroups": [label for label, _, _ in AGE_GROUPS],
         "editions": prepared_editions,
         "countryTimeline": country_timeline_payload,
-        "sportTimeline": sport_timeline_payload,
-        "eventTimeline": event_timeline_payload,
+        "sportTimeline": sport_timeline,
+        "eventTimeline": [
+            {"sport": sport, "name": event, "timeline": timeline}
+            for (sport, event), timeline in sorted(event_timeline.items())
+        ],
     }
     OUTPUT.write_text(
         "window.OLYMPICS_DATA = "
@@ -528,7 +448,7 @@ def main():
         encoding="utf-8",
     )
     print(
-        f"Prepared {len(prepared_editions)} editions and {row_count:,} athlete-event rows "
+        f"Prepared {len(prepared_editions)} editions and {len(data):,} athlete-event rows "
         f"into {OUTPUT.name} ({OUTPUT.stat().st_size:,} bytes)."
     )
 

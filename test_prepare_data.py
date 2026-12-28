@@ -1,4 +1,6 @@
 import unittest
+import json
+from pathlib import Path
 
 import prepare_data
 
@@ -50,6 +52,44 @@ class MedalAndEditionTests(unittest.TestCase):
         self.assertIsNone(prepare_data.medals_per_million(10, 0))
         self.assertIsNone(prepare_data.medals_per_100_athletes(10, 0))
         self.assertIsNone(prepare_data.gdp_per_capita(100, 0))
+
+    def test_gdp_payload_reference_results_and_normalized_fields(self):
+        output = Path(prepare_data.OUTPUT)
+        text = output.read_text(encoding="utf-8")
+        payload = json.loads(text.split("=", 1)[1].strip().rstrip(";"))
+        edition = next(
+            item for item in payload["editions"]
+            if item["year"] == 2016 and item["season"] == "Summer"
+        )
+        usa = next(
+            country for country in edition["countries"]
+            if country["name"] == "USA"
+        )
+        self.assertEqual(
+            (usa["gold"], usa["silver"], usa["bronze"], usa["total"]),
+            (46, 37, 38, 121),
+        )
+        usa_gdp = next(
+            point for point in edition["gdpPoints"]
+            if point["name"] == "USA"
+        )
+        self.assertGreater(usa_gdp["gdp"], 0)
+        self.assertGreater(usa_gdp["population"], 0)
+        self.assertGreater(usa_gdp["gdpPerCapita"], 0)
+        self.assertGreater(usa_gdp["medalsPerMillion"], 0)
+        self.assertGreater(usa_gdp["medalsPer100Athletes"], 0)
+
+    def test_event_timeline_contains_one_row_per_edition(self):
+        output = Path(prepare_data.OUTPUT)
+        text = output.read_text(encoding="utf-8")
+        payload = json.loads(text.split("=", 1)[1].strip().rstrip(";"))
+        for row in payload["eventTimeline"]:
+            timeline = row["timeline"]
+            edition_keys = {
+                (item["year"], item["season"])
+                for item in timeline
+            }
+            self.assertEqual(len(edition_keys), len(timeline))
 
 
 if __name__ == "__main__":
