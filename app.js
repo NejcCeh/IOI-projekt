@@ -13,13 +13,15 @@
   const state = {
     season:"All",
     year:"All",
+    editionKey:null,
     sport:"All",
     event:"All",
     medal:"total",
+    economic:"gdp",
     countries:[],
     hoverCountry:null,
     gdpScale:"log",
-    gdpSize:false,
+    gdpSize:"none",
     gdpTrend:false,
   };
 
@@ -195,6 +197,9 @@
   }
 
   function editionForGdp() {
+    if (state.editionKey) {
+      return data.editions.find(e=>e.editionId===state.editionKey);
+    }
     if (state.year !== "All") {
       return data.editions.find(e=>String(e.year)==state.year&&(state.season==="All"||e.season===state.season));
     }
@@ -204,39 +209,42 @@
 
   function gdpRowsForEdition(edition) {
     if (!edition) return [];
-    const result=new Map();
-    edition.gdpPoints.forEach(p=>{
-      let medals=p.medals;
-      let athletes=p.athletes;
+    return edition.gdpPoints.map(p=>{
+      let medals=p.medals,athletes=p.athletes,status="participated";
       if(state.medal==="gold")medals=p.gold;
       if(state.medal==="silver")medals=p.silver;
       if(state.medal==="bronze")medals=p.bronze;
+      if(state.medal==="perMillion")medals=p.medalsPerMillion;
+      if(state.medal==="per100Athletes")medals=p.medalsPer100Athletes;
       if(state.sport!=="All"){
-        const sr=(edition.sportMatrix||[]).find(s=>s.name===state.sport);
-        const cs=medalState(sr&&sr.countries[p.name]);
-        medals=cs?(state.medal==="gold"?cs.gold:state.medal==="silver"?cs.silver:state.medal==="bronze"?cs.bronze:cs.total):0;
-        athletes=cs?cs.athletes:0;
+        const cs=medalState((edition.sportMatrix||[]).find(s=>s.name===state.sport)?.countries[p.name]);
+        if(!cs){medals=null;athletes=0;status="nonparticipation";}
+        else{
+          medals=state.medal==="gold"?cs.gold:state.medal==="silver"?cs.silver:state.medal==="bronze"?cs.bronze:cs.total;
+          if(state.medal==="perMillion")medals=p.population>0?medals/p.population*1000000:null;
+          if(state.medal==="per100Athletes")medals=cs.athletes>0?medals/cs.athletes*100:null;
+          athletes=cs.athletes;
+          status=medals==null?"missing":medals===0?"zero":"participated";
+        }
       }
       if(state.event!=="All"){
-        const er=(edition.events||[]).find(e=>e.name===state.event);
-        const cs=medalState(er&&er.countries[p.name]);
-        medals=cs?(state.medal==="gold"?cs.gold:state.medal==="silver"?cs.silver:state.medal==="bronze"?cs.bronze:cs.total):0;
-        athletes=cs?cs.athletes:0;
+        const cs=medalState((edition.events||[]).find(e=>e.name===state.event)?.countries[p.name]);
+        if(!cs){medals=null;athletes=0;status="nonparticipation";}
+        else{
+          medals=state.medal==="gold"?cs.gold:state.medal==="silver"?cs.silver:state.medal==="bronze"?cs.bronze:cs.total;
+          if(state.medal==="perMillion")medals=p.population>0?medals/p.population*1000000:null;
+          if(state.medal==="per100Athletes")medals=cs.athletes>0?medals/cs.athletes*100:null;
+          athletes=cs.athletes;
+          status=medals==null?"missing":medals===0?"zero":"participated";
+        }
       }
-      if(p.gdp>0){
-        result.set(p.name,{
-          ...p,
-          medals,
-          athletes,
-          medalsPerMillion:p.population>0?medals/p.population*1000000:null,
-          medalsPer100Athletes:athletes>0?medals/athletes*100:null,
-        });
-      }
-    });
-    return [...result.values()];
+      if(status==="participated"&&medals===0)status="zero";
+      const economicValue=state.economic==="gdpPerCapita"?p.gdpPerCapita:p.gdp;
+      return economicValue>0?{...p,economicValue,medals:Number.isFinite(medals)?medals:0,athletes,status}:null;
+    }).filter(Boolean);
   }
 
-  function drawGdp(container) {
+  function drawGdpLegacy(container) {
     $("gdp-meta").textContent="";
     const edition=editionForGdp();
     if(!edition){
@@ -334,6 +342,82 @@
     $("gdp-meta").textContent=`Izdaja ${edition.year} · ${meta.validCountries} od ${meta.participatingCountries} sodelujočih držav ima veljaven BDP; ${meta.populationValidCountries||0} ima prebivalstvo, ${meta.gdpPerCapitaValidCountries||0} pa veljaven BDP na prebivalca. ${meta.excludedCountries} je izključenih, ${meta.missingCountries||0} pa nima podatka za leto. Nominalni BDP ni inflacijsko prilagojen.`;
   }
 
+  function drawGdp(container) {
+    if(!window.d3)return empty(container,"Knjižnica D3 ni naložena.");
+    container.replaceChildren();
+    $("gdp-meta").textContent="";
+    const edition=editionForGdp();
+    if(!edition)return empty(container,"Za izbrano leto ni podatkov.");
+    const rows=gdpRowsForEdition(edition);
+    if(!rows.length){
+      $("gdp-meta").textContent="Za izbrano leto ni veljavnih podatkov o izbranih kazalnikih.";
+      return empty(container,"Za izbrano leto ni povezanih podatkov.");
+    }
+    const width=760,height=320,m={top:18,right:22,bottom:48,left:56};
+    const svg=d3.select(container).append("svg").attr("viewBox",`0 0 ${width} ${height}`).attr("role","img");
+    const values=rows.map(d=>d.economicValue);
+    let x;
+    if(state.gdpScale==="log"){
+      const [min,max]=d3.extent(values);
+      x=d3.scaleLog().domain([Math.max(.01,min),Math.max(max,min*1.001)]).nice().range([m.left,width-m.right]);
+    }else x=d3.scaleLinear().domain(d3.extent(values)).nice().range([m.left,width-m.right]);
+    const y=d3.scaleLinear().domain([0,d3.max(rows,d=>d.medals)||1]).nice().range([height-m.bottom,m.top]);
+    svg.append("g").attr("transform",`translate(0,${height-m.bottom})`).call(d3.axisBottom(x).ticks(6).tickFormat(d=>d3.format(".2s")(d)));
+    svg.append("g").attr("transform",`translate(${m.left},0)`).call(d3.axisLeft(y).ticks(6));
+    svg.append("text").attr("x",(m.left+width-m.right)/2).attr("y",height-3).attr("text-anchor","middle").attr("fill",palette.text).attr("font-size",9).text(state.economic==="gdpPerCapita"?"BDP na prebivalca (tekoči USD)":"BDP države (tekoči USD)");
+    svg.append("text").attr("x",13).attr("y",(m.top+height-m.bottom)/2).attr("text-anchor","middle").attr("fill",palette.text).attr("font-size",9).attr("transform",`rotate(-90 13 ${(m.top+height-m.bottom)/2})`).text(state.medal==="perMillion"?"Medalje na milijon prebivalcev":state.medal==="per100Athletes"?"Medalje na 100 športnikov":"Medalje");
+
+    const maxSize=d3.max(rows,d=>state.gdpSize==="population"?d.population||0:state.gdpSize==="athletes"?d.athletes||0:1)||1;
+    const bubble=d3.scaleSqrt().domain([0,maxSize]).range([4.5,18]);
+    const points=svg.append("g").selectAll("circle").data(rows,d=>d.name).join("circle")
+      .attr("cx",d=>x(d.economicValue)).attr("cy",d=>y(d.medals))
+      .attr("r",d=>state.gdpSize==="none"?3.5:bubble(state.gdpSize==="population"?d.population||0:d.athletes||0))
+      .attr("fill",palette.blue).attr("opacity",.78).attr("stroke","#fff").attr("stroke-width",1).style("cursor","pointer");
+    points.append("title").text(d=>`${d.name}\n${edition.year} ${edition.season==="Summer"?"poletne":"zimske"} igre\nBDP: ${d.gdp!=null?nf.format(Math.round(d.gdp))+" USD":"—"}\nBDP na prebivalca: ${d.gdpPerCapita!=null?nf.format(Math.round(d.gdpPerCapita))+" USD":"—"}\nPrebivalstvo: ${d.population!=null?nf.format(d.population):"—"}\nMedalje: ${nf.format(d.medals)}\nMedalje na milijon: ${d.medalsPerMillion!=null?d.medalsPerMillion.toFixed(2):"—"}\nMedalje na 100 športnikov: ${d.medalsPer100Athletes!=null?d.medalsPer100Athletes.toFixed(2):"—"}\nŠportniki: ${nf.format(d.athletes||0)}\n${d.status==="zero"?"Nastopila, brez medalj":d.status==="missing"?"Manjkajoči podatki":d.status==="nonparticipation"?"Ni nastopila v izbranem športu/disciplini":"Participira"}`);
+    points.on("mouseenter",(event,d)=>{state.hoverCountry=d.name;updateGDPHighlights();}).on("mouseleave",()=>{state.hoverCountry=null;updateGDPHighlights();}).on("click",(event,d)=>toggleCountry(d.name));
+
+    function updateGDPHighlights(){
+      points.attr("fill",d=>{
+        if(state.countries.includes(d.name))return countryColor(d.name);
+        if(state.hoverCountry===d.name)return palette.gold;
+        if(d.status==="zero")return palette.silver;
+        if(d.status==="missing")return palette.grid;
+        if(d.status==="nonparticipation")return "#b8c5ba";
+        if(d.trend==="above")return "#397b5d";
+        if(d.trend==="below")return "#789eb0";
+        return palette.blue;
+      }).attr("opacity",d=>state.countries.includes(d.name)||state.hoverCountry===d.name?0.95:0.68).attr("stroke",d=>state.countries.includes(d.name)||state.hoverCountry===d.name?"#26352d":"#fff").attr("stroke-width",d=>state.countries.includes(d.name)||state.hoverCountry===d.name?2:1);
+    }
+    container.updateGDPHighlights=updateGDPHighlights;
+
+    let trendText="";
+    const trendRows=rows.filter(d=>d.status==="participated"||d.status==="zero");
+    if(state.gdpTrend&&trendRows.length>=2){
+      const pts=trendRows.map(d=>({x:state.gdpScale==="log"?Math.log10(d.economicValue):d.economicValue,y:d.medals}));
+      const meanX=d3.mean(pts,d=>d.x),meanY=d3.mean(pts,d=>d.y);
+      const vx=d3.sum(pts,d=>(d.x-meanX)*(d.x-meanX));
+      const vy=d3.sum(pts,d=>(d.y-meanY)*(d.y-meanY));
+      const covariance=d3.sum(pts,d=>(d.x-meanX)*(d.y-meanY));
+      const corr=vx>0&&vy>0?covariance/Math.sqrt(vx*vy):null;
+      if(vx>0&&vy>0){
+        const b=covariance/vx,a=meanY-b*meanX,[left,right]=x.domain();
+        const lx=state.gdpScale==="log"?Math.log10(left):left,lr=state.gdpScale==="log"?Math.log10(right):right;
+        svg.append("line").attr("x1",x(left)).attr("y1",y(a+b*lx)).attr("x2",x(right)).attr("y2",y(a+b*lr)).attr("stroke",palette.green).attr("stroke-width",2);
+        trendRows.forEach(d=>{const dx=state.gdpScale==="log"?Math.log10(d.economicValue):d.economicValue;d.trend=d.medals>a+b*dx?"above":"below";});
+        trendText=corr!=null?`Pearson r = ${corr.toFixed(2)} · n = ${pts.length}.`:`Konstantni podatki · n = ${pts.length}.`;
+      }else trendText=`Regresija ni določljiva · n = ${pts.length}; podatki so konstantni.`;
+    }
+    updateGDPHighlights();
+    svg.append("g").attr("pointer-events","all").call(d3.brush().extent([[m.left,m.top],[width-m.right,height-m.bottom]]).on("end",event=>{
+      if(!event.selection)return;
+      const [[x0,y0],[x1,y1]]=event.selection;
+      const names=rows.filter(d=>x(d.economicValue)>=x0&&x(d.economicValue)<=x1&&y(d.medals)>=y0&&y(d.medals)<=y1).map(d=>d.name).slice(0,5);
+      if(names.length){state.countries=names;updateGDPHighlights();drawCountryPills();updateActiveFilters();}
+    }));
+    const meta=edition.gdpMeta;
+    $("gdp-meta").textContent=`Izdaja ${edition.year} ${edition.season==="Summer"?"poletne":"zimske"} igre · ${meta.validCountries} od ${meta.participatingCountries} sodelujočih držav ima veljaven BDP. ${trendText} Brez vzročnega sklepanja.`;
+  }
+
   function drawMatrix() {
     const mode=$("matrix-mode").value,metric=$("matrix-metric").value,search=$("matrix-search").value.trim().toLowerCase();
     const country=$("matrix-country").value;
@@ -362,7 +446,7 @@
       const editionLabel=text(s,x,14,String(e.year),{size:8,anchor:"end"});
       editionLabel.setAttribute("transform",`rotate(-60 ${x} 14)`);
       editionLabel.style.cursor="pointer";
-      editionLabel.onclick=()=>{state.year=String(e.year);$("year-filter").value=state.year;renderAll();};
+      editionLabel.onclick=()=>{state.year=String(e.year);state.editionKey=e.editionId;$("year-filter").value=state.year;renderAll();};
     });
     names.forEach((name,r)=>{
       const y=26+r*rowH;
@@ -401,7 +485,7 @@
         }
         el(rect,"title",{},`${name}\n${e.year} ${e.season==="Summer"?"poletne":"zimske"} igre\nPrisotnost: da\nVrednost: ${value||cell.athletes}\nPrvi zapis: ${first||"—"}\nZadnji zapis: ${last||"—"}${countryState}`);
         rect.onclick=()=>{
-          state.year=String(e.year);$("year-filter").value=state.year;
+          state.year=String(e.year);state.editionKey=e.editionId;$("year-filter").value=state.year;
           if(mode==="sports"){state.sport=name;state.event="All";}else{const sep=name.lastIndexOf(" — ");state.sport=name.slice(0,sep);state.event=name.slice(sep+3);}
           syncSportControls();renderAll();
         };
@@ -412,7 +496,18 @@
   function toggleCountry(name) {
     if(state.countries.includes(name))state.countries=state.countries.filter(n=>n!==name);
     else if(state.countries.length<5)state.countries.push(name);
-    renderAll();
+    drawCountryPills();
+    updateActiveFilters();
+    updateGDPOnly();
+    drawCountryTimeline($("country-timeline-chart"));
+    drawCountrySport($("country-sport-chart"));
+    drawCountryGdp($("country-gdp-chart"));
+    drawCountryMedals($("country-medal-chart"));
+  }
+
+  function updateGDPOnly() {
+    const chart=$("gdp-chart");
+    if(chart.updateGDPHighlights)chart.updateGDPHighlights();
   }
 
   function drawCountryPills() {
@@ -525,7 +620,8 @@
     const editions=data.editions.filter(e=>state.season==="All"||e.season===state.season);
     const slider=$("edition-timeline");
     slider.min=0;slider.max=Math.max(0,editions.length-1);
-    let index=editions.findIndex(e=>String(e.year)==state.year);
+    let index=state.editionKey?editions.findIndex(e=>e.editionId===state.editionKey):-1;
+    if(index<0)index=editions.findIndex(e=>String(e.year)==state.year);
     if(index<0&&state.year==="All")index=editions.length-1;
     slider.value=Math.max(0,index);
     $("timeline-year").textContent=index>=0&&editions[index]?String(editions[index].year):"Vsa leta";
@@ -544,7 +640,7 @@
   }
 
   function renderLinkedHighlights() {
-    drawGdp($("gdp-chart"));
+    updateGDPOnly();
   }
 
   function renderAll() {
@@ -571,10 +667,10 @@
   }
 
   function resetAll() {
-    state.season="All";state.year="All";state.sport="All";state.event="All";state.medal="total";state.countries=[];
-    state.gdpScale="log";state.gdpSize=false;state.gdpTrend=false;
+    state.season="All";state.year="All";state.editionKey=null;state.sport="All";state.event="All";state.medal="total";state.economic="gdp";state.countries=[];
+    state.gdpScale="log";state.gdpSize="none";state.gdpTrend=false;
     $("season-filter").value="All";$("year-filter").value="All";fillYearOptions();
-    $("gdp-medal-filter").value="total";$("gdp-sport-filter").value="All";$("gdp-scale-filter").value="log";$("gdp-size-toggle").checked=false;$("gdp-trend-toggle").checked=false;
+    $("gdp-medal-filter").value="total";$("gdp-economic-filter").value="gdp";$("gdp-sport-filter").value="All";$("gdp-scale-filter").value="log";$("gdp-size-filter").value="none";$("gdp-trend-toggle").checked=false;
     syncSportControls();renderAll();
   }
 
@@ -587,13 +683,22 @@
     countries.forEach(n=>$("country-options").appendChild(new Option(n,n)));
     $("matrix-country").replaceChildren(new Option("Vse države",""));
     countries.forEach(n=>$("matrix-country").add(new Option(n,n)));
-    $("season-filter").addEventListener("change",()=>{state.season=$("season-filter").value;fillYearOptions();state.year="All";renderAll();});
-    $("year-filter").addEventListener("change",()=>{state.year=$("year-filter").value;renderAll();});
+    $("season-filter").addEventListener("change",()=>{state.season=$("season-filter").value;fillYearOptions();state.year="All";state.editionKey=null;renderAll();});
+    $("year-filter").addEventListener("change",()=>{
+      state.year=$("year-filter").value;
+      if(state.year==="All"){state.editionKey=null;}
+      else{
+        const editions=data.editions.filter(e=>String(e.year)==state.year&&(state.season==="All"||e.season===state.season));
+        state.editionKey=editions.length===1?editions[0].editionId:null;
+      }
+      renderAll();
+    });
     $("gdp-medal-filter").addEventListener("change",()=>{state.medal=$("gdp-medal-filter").value;renderAll();});
+    $("gdp-economic-filter").addEventListener("change",()=>{state.economic=$("gdp-economic-filter").value;renderAll();});
     $("gdp-sport-filter").addEventListener("change",()=>{state.sport=$("gdp-sport-filter").value;state.event="All";syncSportControls();renderAll();});
     $("gdp-event-filter").addEventListener("change",()=>{state.event=$("gdp-event-filter").value;renderAll();});
     $("gdp-scale-filter").addEventListener("change",()=>{state.gdpScale=$("gdp-scale-filter").value;renderAll();});
-    $("gdp-size-toggle").addEventListener("change",()=>{state.gdpSize=$("gdp-size-toggle").checked;renderAll();});
+    $("gdp-size-filter").addEventListener("change",()=>{state.gdpSize=$("gdp-size-filter").value;renderAll();});
     $("gdp-trend-toggle").addEventListener("change",()=>{state.gdpTrend=$("gdp-trend-toggle").checked;renderAll();});
     $("gdp-clear-selection").onclick=()=>{state.countries=[];renderAll();};
     $("country-clear-selection").onclick=()=>{state.countries=[];renderAll();};
@@ -609,19 +714,20 @@
     $("matrix-metric").addEventListener("change",drawMatrix);
     $("edition-timeline").addEventListener("input",()=>{
       const editions=data.editions.filter(e=>state.season==="All"||e.season===state.season);
-      const e=editions[Number($("edition-timeline").value)];if(e){state.year=String(e.year);$("year-filter").value=state.year;renderAll();}
+      const e=editions[Number($("edition-timeline").value)];if(e){state.year=String(e.year);state.editionKey=e.editionId;$("year-filter").value=state.year;renderAll();}
     });
     let timer=null;
     $("timeline-play").onclick=()=>{
       if(timer){clearInterval(timer);timer=null;$("timeline-play").textContent="Predvajaj";return;}
       $("timeline-play").textContent="Zaustavi";
       const currentEditions=data.editions.filter(e=>state.season==="All"||e.season===state.season);
-      if(state.year==="All") state.year=String(currentEditions[0].year);
+      if(state.year==="All"){state.year=String(currentEditions[0].year);state.editionKey=currentEditions[0].editionId;}
       timer=setInterval(()=>{
         const editions=data.editions.filter(e=>state.season==="All"||e.season===state.season);
-        let i=editions.findIndex(e=>String(e.year)==state.year);
+        let i=state.editionKey?editions.findIndex(e=>e.editionId===state.editionKey):-1;
+        if(i<0)i=editions.findIndex(e=>String(e.year)==state.year);
         i=i<0?0:Math.min(editions.length-1,i+1);
-        state.year=String(editions[i].year);$("year-filter").value=state.year;renderAll();
+        state.year=String(editions[i].year);state.editionKey=editions[i].editionId;$("year-filter").value=state.year;renderAll();
         if(i===editions.length-1){clearInterval(timer);timer=null;$("timeline-play").textContent="Predvajaj";}
       },650);
     };

@@ -10,6 +10,7 @@
     <title>Olimpijske igre skozi podatke</title>
     <link rel="stylesheet" href="styles.css">
     <script defer src="olympics-data.js"></script>
+    <script defer src="d3.min.js"></script>
     <script defer src="app.js"></script>
   </head>
   <body>
@@ -112,11 +113,12 @@
               </div>
             </div>
             <div class="gdp-controls" aria-label="Nastavitve razsevnega grafa">
-              <label><span>Medalje</span><select id="gdp-medal-filter"><option value="total">Vse medalje</option><option value="gold">Zlata</option><option value="silver">Srebrna</option><option value="bronze">Bronasta</option></select></label>
+              <label><span>Medalje</span><select id="gdp-medal-filter"><option value="total">Vse medalje</option><option value="gold">Zlata</option><option value="silver">Srebrna</option><option value="bronze">Bronasta</option><option value="perMillion">Na milijon prebivalcev</option><option value="per100Athletes">Na 100 sodelujočih športnikov</option></select></label>
+              <label><span>Gospodarsko kazalo</span><select id="gdp-economic-filter"><option value="gdp">Absolutni BDP</option><option value="gdpPerCapita">BDP na prebivalca</option></select></label>
               <label><span>Šport</span><select id="gdp-sport-filter"><option value="All">Vsi športi</option></select></label>
               <label><span>Disciplina</span><select id="gdp-event-filter"><option value="All">Vse discipline</option></select></label>
               <label><span>Lestvica BDP</span><select id="gdp-scale-filter"><option value="log">Logaritemska</option><option value="linear">Linearna</option></select></label>
-              <label class="check-label"><input id="gdp-size-toggle" type="checkbox"> Velikost po športnikih</label>
+              <label><span>Velikost kroga</span><select id="gdp-size-filter"><option value="none">Brez velikosti</option><option value="population">Po prebivalstvu</option><option value="athletes">Po delegaciji</option></select></label>
               <label class="check-label"><input id="gdp-trend-toggle" type="checkbox"> Trend in korelacija</label>
               <button id="gdp-clear-selection" class="text-button" type="button">Počisti izbor</button>
             </div>
@@ -126,6 +128,14 @@
               <button id="timeline-play" class="text-button" type="button">Predvajaj</button>
             </div>
             <div id="gdp-chart" class="chart chart-large" role="img" aria-label="Razsevni graf medalj in bruto domačega proizvoda držav"></div>
+            <div class="gdp-legend" aria-label="Legenda razsevnega grafa">
+              <span><i class="gdp-selected"></i>Izbrana država</span>
+              <span><i class="gdp-zero"></i>Udeležena, brez medalj</span>
+              <span><i class="gdp-nonparticipation"></i>Ni nastopila v izbranem programu</span>
+              <span><i class="gdp-missing"></i>Manjkajoči podatki</span>
+              <span><i class="gdp-above"></i>Nad trendom</span>
+              <span><i class="gdp-below"></i>Pod trendom</span>
+            </div>
             <p id="gdp-meta" class="chart-footnote"></p>
           </article>
 

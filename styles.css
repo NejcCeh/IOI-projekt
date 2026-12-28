@@ -419,6 +419,35 @@ a:focus-visible {
   min-height: 34px;
 }
 
+.gdp-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.gdp-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.gdp-legend i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #789eb0;
+}
+
+.gdp-legend .gdp-selected { background: var(--green); }
+.gdp-legend .gdp-zero { background: var(--silver); }
+.gdp-legend .gdp-missing { background: #e5e9e3; border: 1px solid #cbd7ce; }
+.gdp-legend .gdp-nonparticipation { background: #b8c5ba; }
+.gdp-legend .gdp-above { background: var(--green); }
+.gdp-legend .gdp-below { background: var(--blue); }
+
 .timeline-control {
   display: grid;
   grid-template-columns: 58px 1fr auto;

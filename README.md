@@ -8,7 +8,8 @@ medalje, športnike in povezavo z gospodarskimi podatki.
 
 Odpri `index.html` neposredno v brskalniku. Za prikaz ni potreben lokalni
 strežnik, internetna povezava ali zunanja knjižnica. Stran uporablja lokalni
-`olympics-data.js`, ki vsebuje vnaprej obdelane povzetke podatkov.
+`olympics-data.js`, ki vsebuje vnaprej obdelane povzetke podatkov, in lokalno
+različico D3.js v `d3.min.js` za razsevni graf.
 
 Če se izvorne datoteke v `data/` spremenijo, povzetek ponovno ustvari z ukazom:
 
