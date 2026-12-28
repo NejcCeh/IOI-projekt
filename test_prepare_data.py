@@ -38,6 +38,19 @@ class MedalAndEditionTests(unittest.TestCase):
         self.assertEqual(prepare_data.edition_id(2016, "Summer"), "2016-summer")
         self.assertEqual(prepare_data.edition_id(2014, "Winter"), "2014-winter")
 
+    def test_normalized_medal_values_use_positive_denominators(self):
+        self.assertEqual(
+            prepare_data.medals_per_million(10, 20_000_000),
+            0.5,
+        )
+        self.assertEqual(
+            prepare_data.medals_per_100_athletes(10, 500),
+            2.0,
+        )
+        self.assertIsNone(prepare_data.medals_per_million(10, 0))
+        self.assertIsNone(prepare_data.medals_per_100_athletes(10, 0))
+        self.assertIsNone(prepare_data.gdp_per_capita(100, 0))
+
 
 if __name__ == "__main__":
     unittest.main()

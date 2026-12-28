@@ -98,6 +98,18 @@
     return out;
   }
 
+  function medalState(values) {
+    if(!values)return null;
+    return {
+      participated:true,
+      athletes:values[0],
+      gold:values[1],
+      silver:values[2],
+      bronze:values[3],
+      total:values[1]+values[2]+values[3],
+    };
+  }
+
   function drawParticipation(container, editions) {
     const rows=[...editions].sort((a,b)=>a.year-b.year);
     if (!rows.length) return empty(container,"Ni podatkov.");
@@ -195,20 +207,31 @@
     const result=new Map();
     edition.gdpPoints.forEach(p=>{
       let medals=p.medals;
+      let athletes=p.athletes;
       if(state.medal==="gold")medals=p.gold;
       if(state.medal==="silver")medals=p.silver;
       if(state.medal==="bronze")medals=p.bronze;
       if(state.sport!=="All"){
         const sr=(edition.sportMatrix||[]).find(s=>s.name===state.sport);
-        const cs=sr&&sr.countries[p.name];
+        const cs=medalState(sr&&sr.countries[p.name]);
         medals=cs?(state.medal==="gold"?cs.gold:state.medal==="silver"?cs.silver:state.medal==="bronze"?cs.bronze:cs.total):0;
+        athletes=cs?cs.athletes:0;
       }
       if(state.event!=="All"){
-        const er=(edition.eventMatrix||[]).find(e=>e.name===state.event);
-        const cs=er&&er.countries[p.name];
+        const er=(edition.events||[]).find(e=>e.name===state.event);
+        const cs=medalState(er&&er.countries[p.name]);
         medals=cs?(state.medal==="gold"?cs.gold:state.medal==="silver"?cs.silver:state.medal==="bronze"?cs.bronze:cs.total):0;
+        athletes=cs?cs.athletes:0;
       }
-      if(p.gdp>0)result.set(p.name,{...p,medals,athletes:state.sport==="All"?p.athletes:(edition.sportMatrix||[]).find(s=>s.name===state.sport)?.countries[p.name]?.athletes||0});
+      if(p.gdp>0){
+        result.set(p.name,{
+          ...p,
+          medals,
+          athletes,
+          medalsPerMillion:p.population>0?medals/p.population*1000000:null,
+          medalsPer100Athletes:athletes>0?medals/athletes*100:null,
+        });
+      }
     });
     return [...result.values()];
   }
@@ -252,7 +275,7 @@
       const hover=state.hoverCountry===p.name;
       const area=state.gdpSize?Math.max(5,Math.sqrt(Math.max(1,p.athletes))*1.7):3.5;
       const r=el(s,"circle",{cx:x(p),cy:y(p.medals),r:area,fill:selected?countryColor(p.name):(hover?palette.gold:palette.blue),opacity:selected||hover?.9:.68,stroke:selected||hover?"#fff":"none","stroke-width":selected?2:1,cursor:"pointer"});
-      el(r,"title",{},`${p.name}\n${edition.year} ${edition.season==="Summer"?"poletne":"zimske"} igre\nBDP: ${nf.format(Math.round(p.gdp))} USD\nMedalje: ${p.medals}\nŠportniki: ${p.athletes}`);
+      el(r,"title",{},`${p.name}\n${edition.year} ${edition.season==="Summer"?"poletne":"zimske"} igre\nBDP: ${nf.format(Math.round(p.gdp))} USD\nBDP na prebivalca: ${p.gdpPerCapita!=null?nf.format(Math.round(p.gdpPerCapita))+" USD":"—"}\nPrebivalstvo: ${p.population!=null?nf.format(p.population):"—"}\nMedalje: ${p.medals}\nMedalje na milijon: ${p.medalsPerMillion!=null?p.medalsPerMillion.toFixed(2):"—"}\nMedalje na 100 športnikov: ${p.medalsPer100Athletes!=null?p.medalsPer100Athletes.toFixed(2):"—"}\nŠportniki: ${p.athletes}`);
       r.onmouseenter=()=>{state.hoverCountry=p.name;renderLinkedHighlights();};
       r.onmouseleave=()=>{state.hoverCountry=null;renderLinkedHighlights();};
       r.onclick=()=>toggleCountry(p.name);
@@ -308,7 +331,7 @@
     }
 
     const meta=edition.gdpMeta;
-    $("gdp-meta").textContent=`Izdaja ${edition.year} · ${meta.validCountries} od ${meta.participatingCountries} sodelujočih držav ima veljaven BDP; ${meta.excludedCountries} je izključenih, ${meta.missingCountries||0} pa nima podatka za leto. Nominalni BDP ni inflacijsko prilagojen.`;
+    $("gdp-meta").textContent=`Izdaja ${edition.year} · ${meta.validCountries} od ${meta.participatingCountries} sodelujočih držav ima veljaven BDP; ${meta.populationValidCountries||0} ima prebivalstvo, ${meta.gdpPerCapitaValidCountries||0} pa veljaven BDP na prebivalca. ${meta.excludedCountries} je izključenih, ${meta.missingCountries||0} pa nima podatka za leto. Nominalni BDP ni inflacijsko prilagojen.`;
   }
 
   function drawMatrix() {
@@ -318,7 +341,7 @@
     if(mode==="sports"){
       names=[...new Set(data.editions.flatMap(e=>e.sportMatrix.map(s=>s.name)))];
     }else{
-      names=[...new Set(data.editions.flatMap(e=>e.eventMatrix.map(e=>`${e.sport} — ${e.name}`)))];
+      names=[...new Set(data.editions.flatMap(e=>e.events.map(ev=>`${ev.sport} — ${ev.name}`)))];
     }
     names=names.filter(n=>!search||n.toLowerCase().includes(search));
     if(mode==="sports"){
@@ -349,14 +372,14 @@
         const x=labelW+i*17;
         let cell=null;
         if(mode==="sports")cell=(e.sportMatrix||[]).find(s=>s.name===name);
-        else{const sep=name.lastIndexOf(" — ");cell=(e.eventMatrix||[]).find(s=>s.sport===name.slice(0,sep)&&s.name===name.slice(sep+3));}
+        else{const sep=name.lastIndexOf(" — ");cell=(e.events||[]).find(s=>s.sport===name.slice(0,sep)&&s.name===name.slice(sep+3));}
         if(!cell){const absent=el(s,"rect",{x,y:y,width:14,height:14,rx:2,fill:"#f1f3ef",stroke:"#e2e7e2"});el(absent,"title",{},`${name}\n${e.year} ${e.season==="Summer"?"poletne":"zimske"} igre\nNi prisotnost/ni zabeleženega nastopa v programu.`);return;}
         let fill="#dce8df",value="";
         if(metric==="athletes")value=cell.athletes;
-        if(metric==="medals")value=country?cell.countries[country]?.total||0:cell.medals;
+        if(metric==="medals")value=country?(medalState(cell.countries[country])?.total||0):cell.medals;
         if(metric==="events")value=cell.events||0;
         if(country){
-          const cs=cell.countries[country];
+          const cs=medalState(cell.countries[country]);
           if(cs?.total>0)fill="#397b5d";
           else if(cs?.participated)fill="#ded09a";
           else fill="#aabfb0";
@@ -369,7 +392,7 @@
         const last=timelineRows.length?timelineRows[timelineRows.length-1].year:null;
         let countryState="";
         if(country){
-          const cs=cell.countries[country];
+          const cs=medalState(cell.countries[country]);
           countryState=cs?.total>0
             ?`\nIzbrana država je osvojila ${cs.total} medalj.`
             :cs?.participated
@@ -423,14 +446,21 @@
     if(!edition)return empty(container,"Ni podatkov.");
     const width=520,height=220,m={top:18,right:16,bottom:55,left:115},s=svg(container,width,height);
     const names=[...new Set(state.countries.flatMap(n=>edition.sports.map(s=>s.name)))].slice(0,8);
-    const vals=names.map(name=>({name,value:Math.max(...state.countries.map(n=>edition.sportMatrix.find(s=>s.name===name)?.countries[n]?.total||0))}));
+    const vals=names.map(name=>({
+      name,
+      value:Math.max(...state.countries.map(n=>{
+        const cell=edition.sportMatrix.find(s=>s.name===name);
+        return medalState(cell?.countries[n])?.total||0;
+      })),
+    }));
     vals.sort((a,b)=>b.value-a.value||a.name.localeCompare(b.name));
     const max=Math.max(1,...vals.map(v=>v.value)),plotW=width-m.left-m.right,rowH=(height-m.top-m.bottom)/Math.max(1,vals.length);
     vals.forEach((r,i)=>{
       const y=m.top+i*rowH+5;text(s,m.left-8,y+9,r.name,{anchor:"end",size:8});
       let x=m.left;
       state.countries.forEach((name,ci)=>{
-        const v=edition.sportMatrix.find(s=>s.name===r.name)?.countries[name]?.total||0, w=v/max*plotW/state.countries.length;
+        const cs=medalState(edition.sportMatrix.find(s=>s.name===r.name)?.countries[name]);
+        const v=cs?.total||0, w=v/max*plotW/state.countries.length;
         if(w>0)el(s,"rect",{x,y:y,width:w,height:10,rx:2,fill:countryColor(name)});
         x+=plotW/state.countries.length;
       });

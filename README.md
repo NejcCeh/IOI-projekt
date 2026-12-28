@@ -26,6 +26,8 @@ Skripta uporablja samo standardno knjižnico Pythona.
 - `data/noc_regions.csv`: preslikava 230 kod NOC v regije.
 - `data/API_NY.GDP.MKTP.CD_DS2_en_csv_v2_59541.csv`: BDP držav v tekočih USD,
   večinoma za leta 1960–2025.
+- `data/API_SP.POP.TOTL_DS2_en_csv_v2_66.csv`: prebivalstvo držav po indikatorju
+  Svetovne banke SP.POP.TOTL za leta 1960–2025.
 - Preostali datoteki `Metadata_*.csv` vsebujeta metapodatke Svetovne banke.
 
 ## Vizualizacije
