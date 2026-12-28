@@ -308,7 +308,7 @@
     }
 
     const meta=edition.gdpMeta;
-    $("gdp-meta").textContent=`Izdaja ${edition.year} · ${meta.validCountries} od ${meta.participatingCountries} sodelujočih držav ima veljaven BDP; ${meta.excludedCountries} je izključenih. Nominalni BDP ni inflacijsko prilagojen.`;
+    $("gdp-meta").textContent=`Izdaja ${edition.year} · ${meta.validCountries} od ${meta.participatingCountries} sodelujočih držav ima veljaven BDP; ${meta.excludedCountries} je izključenih, ${meta.missingCountries||0} pa nima podatka za leto. Nominalni BDP ni inflacijsko prilagojen.`;
   }
 
   function drawMatrix() {

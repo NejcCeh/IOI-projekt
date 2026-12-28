@@ -43,8 +43,10 @@ Primerjalni del omogoča do pet hkrati izbranih držav in prikazuje časovne vrs
 medalj, športne dosežke, BDP ter razčlenitev medaljnih vrst.
 
 Medaljne vrstice v izvorni datoteki ponavljajo medaljo za vsakega člana ekipe.
-Obdelava zato loči ekipne dogodke po imenu ekipe in posamezne dogodke po
-športniku. Zgodovinski NOC-i niso nujno primerljivi z današnjimi državami;
-dvoumne zgodovinske delegacije so izključen iz BDP-primerjav. BDP je nominalen
-in ni preračunan na prebivalca ali inflacijo; prikaz je raziskovalen in ne
-dokazuje vzročnosti. Podatki o BDP se začnejo šele leta 1960.
+Obdelava ekipo prepozna po več različnih športnikih v istem ekipnem medaljnem
+rezultatu, zato loči ekipne medalje po imenu ekipe in posamezne medalje po
+športniku, ne po besedilu discipline. Zgodovinski NOC-i niso nujno primerljivi
+z današnjimi državami; dvoumne zgodovinske delegacije so izključene iz
+BDP-primerjav. BDP je nominalen in ni preračunan na prebivalca ali inflacijo;
+prikaz je raziskovalen in ne dokazuje vzročnosti. Podatki o BDP se začnejo šele
+leta 1960.
