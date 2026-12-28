@@ -110,7 +110,16 @@ def read_gdp():
             for year, index in year_columns.items()
             if row[index] not in ("", "NA", "..")
         }
-    return country_for_region, values_by_country
+
+    code_lookup = {}
+    with (DATA_DIR / "Metadata_Country_API_NY.GDP.MKTP.CD_DS2_en_csv_v2_59541.csv").open(
+        encoding="utf-8-sig", newline=""
+    ) as file:
+        for row in csv.DictReader(file):
+            if row.get("TableName") and row.get("Country Code"):
+                code_lookup[normalize_name(row["TableName"])] = row["Country Code"]
+
+    return country_for_region, values_by_country, code_lookup
 
 
 def read_world_bank_values(filename):
@@ -214,7 +223,7 @@ def gdp_per_capita(gdp, population):
 
 def main():
     noc_regions = read_noc_regions()
-    country_for_region, gdp_values = read_gdp()
+    country_for_region, gdp_values, country_codes = read_gdp()
     population_values = read_world_bank_values(
         "API_SP.POP.TOTL_DS2_en_csv_v2_66.csv"
     )
@@ -416,6 +425,7 @@ def main():
             gdp_points.append({
                 "noc": ",".join(sorted(country_nocs)),
                 "name": country_name,
+                "iso3": country_codes.get(normalize_name(gdp_country)),
                 "gdp": gdp,
                 "gdpPerCapita": gdp_per_capita_value,
                 "population": population,

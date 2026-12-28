@@ -29,6 +29,8 @@ Skripta uporablja samo standardno knjižnico Pythona.
   večinoma za leta 1960–2025.
 - `data/API_SP.POP.TOTL_DS2_en_csv_v2_66.csv`: prebivalstvo držav po indikatorju
   Svetovne banke SP.POP.TOTL za leta 1960–2025.
+- `countries.geojson`: poenostavljene državne meje Natural Earth 1:110m,
+  uporabljene izključno za analitični zemljevid.
 - Preostali datoteki `Metadata_*.csv` vsebujeta metapodatke Svetovne banke.
 
 ## Vizualizacije

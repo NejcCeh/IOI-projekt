@@ -182,6 +182,29 @@
             </div>
             <div id="sports-matrix" class="matrix-chart"></div>
           </article>
+          <article class="chart-card chart-card-wide">
+            <div class="chart-heading">
+              <div>
+                <p class="chart-kicker">GEOGRAFSKI PREGLED</p>
+                <h3>Olimpijski dosežki po državah</h3>
+              </div>
+            </div>
+            <div class="country-controls">
+              <label><span>Kazalnik</span>
+                <select id="map-metric">
+                  <option value="medals">Absolutne medalje</option>
+                  <option value="athletes">Sodelujoči športniki</option>
+                  <option value="gdp">Absolutni BDP</option>
+                  <option value="gdpPerCapita">BDP na prebivalca</option>
+                  <option value="population">Prebivalstvo</option>
+                  <option value="medalsPerMillion">Medalje na milijon prebivalcev</option>
+                  <option value="medalsPer100Athletes">Medalje na 100 športnikov</option>
+                </select>
+              </label>
+            </div>
+            <div id="country-map" class="chart chart-large" role="img" aria-label="Zemljevid olimpijskih dosežkov po državah"></div>
+            <p id="country-map-meta" class="chart-footnote"></p>
+          </article>
         </div>
 
         <div class="section-heading overview-heading">
