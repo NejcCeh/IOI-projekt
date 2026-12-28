@@ -142,6 +142,27 @@
           <article class="chart-card chart-card-wide">
             <div class="chart-heading">
               <div>
+                <p class="chart-kicker">PRIMERJAVA DRŽAV</p>
+                <h3>Delegacije skozi zgodovino</h3>
+              </div>
+              <button id="country-clear-selection" class="text-button" type="button">Počisti države</button>
+            </div>
+            <div class="country-controls">
+              <label><span>Išči in dodaj državo</span><input id="country-search" type="search" list="country-options" placeholder="npr. Slovenija"></label>
+              <datalist id="country-options"></datalist>
+              <button id="country-add" class="text-button" type="button">Dodaj</button>
+            </div>
+            <div id="country-pills" class="country-pills"></div>
+            <div class="comparison-grid">
+              <div><h4>Medalje po izdajah</h4><div id="country-timeline-chart" class="chart chart-comparison"></div></div>
+              <div><h4>Medalje po športih</h4><div id="country-sport-chart" class="chart chart-comparison"></div></div>
+              <div><h4>BDP po izdajah</h4><div id="country-gdp-chart" class="chart chart-comparison"></div></div>
+              <div><h4>Zlate, srebrne, bronaste</h4><div class="legend"><span><i class="legend-gold"></i>Zlata</span><span><i class="legend-silver"></i>Srebrna</span><span><i class="legend-bronze"></i>Bronasta</span></div><div id="country-medal-chart" class="chart chart-comparison"></div></div>
+            </div>
+          </article>
+          <article class="chart-card chart-card-wide">
+            <div class="chart-heading">
+              <div>
                 <p class="chart-kicker">RAZVOJ OLIMPIJSKEGA PROGRAMA</p>
                 <h3>Športi in discipline skozi olimpijske izdaje</h3>
               </div>
@@ -161,30 +182,14 @@
             </div>
             <div id="sports-matrix" class="matrix-chart"></div>
           </article>
-
-          <article class="chart-card chart-card-wide">
-            <div class="chart-heading">
-              <div>
-                <p class="chart-kicker">PRIMERJAVA DRŽAV</p>
-                <h3>Delegacije skozi zgodovino</h3>
-              </div>
-              <button id="country-clear-selection" class="text-button" type="button">Počisti države</button>
-            </div>
-            <div class="country-controls">
-              <label><span>Išči in dodaj državo</span><input id="country-search" type="search" list="country-options" placeholder="npr. Slovenija"></label>
-              <datalist id="country-options"></datalist>
-              <button id="country-add" class="text-button" type="button">Dodaj</button>
-            </div>
-            <div id="country-pills" class="country-pills"></div>
-            <div class="comparison-grid">
-              <div><h4>Medalje po izdajah</h4><div id="country-timeline-chart" class="chart chart-comparison"></div></div>
-              <div><h4>Medalje po športih</h4><div id="country-sport-chart" class="chart chart-comparison"></div></div>
-              <div><h4>BDP po izdajah</h4><div id="country-gdp-chart" class="chart chart-comparison"></div></div>
-              <div><h4>Zlate, srebrne, bronaste</h4><div id="country-medal-chart" class="chart chart-comparison"></div></div>
-            </div>
-          </article>
         </div>
 
+        <div class="section-heading overview-heading">
+          <div>
+            <p class="eyebrow eyebrow-dark">SEKUNDARNI PREGLED</p>
+            <h2>Olimpijsko sodelovanje</h2>
+          </div>
+        </div>
         <div class="charts-grid">
           <article class="chart-card chart-card-wide">
             <div class="chart-heading">

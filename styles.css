@@ -441,6 +441,11 @@ a:focus-visible {
   background: #789eb0;
 }
 
+.overview-heading {
+  margin-top: 46px;
+  margin-bottom: 14px;
+}
+
 .gdp-legend .gdp-selected { background: var(--green); }
 .gdp-legend .gdp-zero { background: var(--silver); }
 .gdp-legend .gdp-missing { background: #e5e9e3; border: 1px solid #cbd7ce; }
