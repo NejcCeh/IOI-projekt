@@ -1,0 +1,228 @@
+noc,name,iso3,continent,historical
+AFG,Afganistan,AFG,Azija,no
+AHO,Nizozemski Antili,,Severna Amerika,yes
+ALB,Albanija,ALB,Evropa,no
+ALG,Alžirija,DZA,Afrika,no
+AND,Andora,AND,Evropa,no
+ANG,Angola,AGO,Afrika,no
+ANT,Antigva in Barbuda,ATG,Severna Amerika,no
+ANZ,Avstralazija,,Oceanija,yes
+ARG,Argentina,ARG,Južna Amerika,no
+ARM,Armenija,ARM,Azija,no
+ARU,Aruba,ABW,Severna Amerika,no
+ASA,Ameriška Samoa,ASM,Oceanija,no
+AUS,Avstralija,AUS,Oceanija,no
+AUT,Avstrija,AUT,Evropa,no
+AZE,Azerbajdžan,AZE,Azija,no
+BAH,Bahami,BHS,Severna Amerika,no
+BAN,Bangladeš,BGD,Azija,no
+BAR,Barbados,BRB,Severna Amerika,no
+BDI,Burundi,BDI,Afrika,no
+BEL,Belgija,BEL,Evropa,no
+BEN,Benin,BEN,Afrika,no
+BER,Bermudi,BMU,Severna Amerika,no
+BHU,Butan,BTN,Azija,no
+BIH,Bosna in Hercegovina,BIH,Evropa,no
+BIZ,Belize,BLZ,Severna Amerika,no
+BLR,Belorusija,BLR,Evropa,no
+BOH,Češka (Bohemija),,Evropa,yes
+BOL,Bolivija,BOL,Južna Amerika,no
+BOT,Bocvana,BWA,Afrika,no
+BRA,Brazilija,BRA,Južna Amerika,no
+BRN,Bahrajn,BHR,Azija,no
+BRU,Brunej,BRN,Azija,no
+BUL,Bolgarija,BGR,Evropa,no
+BUR,Burkina Faso,BFA,Afrika,no
+CAF,Srednjeafriška republika,CAF,Afrika,no
+CAM,Kambodža,KHM,Azija,no
+CAN,Kanada,CAN,Severna Amerika,no
+CAY,Kajmanski otoki,CYM,Severna Amerika,no
+CGO,Kongo,COG,Afrika,no
+CHA,Čad,TCD,Afrika,no
+CHI,Čile,CHL,Južna Amerika,no
+CHN,Kitajska,CHN,Azija,no
+CIV,Slonokoščena obala,CIV,Afrika,no
+CMR,Kamerun,CMR,Afrika,no
+COD,DR Kongo,COD,Afrika,no
+COK,Cookovi otoki,COK,Oceanija,no
+COL,Kolumbija,COL,Južna Amerika,no
+COM,Komori,COM,Afrika,no
+CPV,Zelenortski otoki,CPV,Afrika,no
+CRC,Kostarika,CRI,Severna Amerika,no
+CRO,Hrvaška,HRV,Evropa,no
+CUB,Kuba,CUB,Severna Amerika,no
+CYP,Ciper,CYP,Azija,no
+CZE,Češka,CZE,Evropa,no
+DEN,Danska,DNK,Evropa,no
+DJI,Džibuti,DJI,Afrika,no
+DMA,Dominika,DMA,Severna Amerika,no
+DOM,Dominikanska republika,DOM,Severna Amerika,no
+ECU,Ekvador,ECU,Južna Amerika,no
+EGY,Egipt,EGY,Afrika,no
+ERI,Eritreja,ERI,Afrika,no
+ESA,Salvador,SLV,Severna Amerika,no
+ESP,Španija,ESP,Evropa,no
+EST,Estonija,EST,Evropa,no
+ETH,Etiopija,ETH,Afrika,no
+EUN,Združena ekipa (1992),,Evropa,yes
+FIJ,Fidži,FJI,Oceanija,no
+FIN,Finska,FIN,Evropa,no
+FRA,Francija,FRA,Evropa,no
+FRG,Zahodna Nemčija,,Evropa,yes
+FSM,Mikronezija,FSM,Oceanija,no
+GAB,Gabon,GAB,Afrika,no
+GAM,Gambija,GMB,Afrika,no
+GBR,Velika Britanija,GBR,Evropa,no
+GBS,Gvineja Bissau,GNB,Afrika,no
+GDR,Vzhodna Nemčija,,Evropa,yes
+GEO,Gruzija,GEO,Azija,no
+GEQ,Ekvatorialna Gvineja,GNQ,Afrika,no
+GER,Nemčija,DEU,Evropa,no
+GHA,Gana,GHA,Afrika,no
+GRE,Grčija,GRC,Evropa,no
+GRN,Grenada,GRD,Severna Amerika,no
+GUA,Gvatemala,GTM,Severna Amerika,no
+GUI,Gvineja,GIN,Afrika,no
+GUM,Guam,GUM,Oceanija,no
+GUY,Gvajana,GUY,Južna Amerika,no
+HAI,Haiti,HTI,Severna Amerika,no
+HKG,Hongkong,HKG,Azija,no
+HON,Honduras,HND,Severna Amerika,no
+HUN,Madžarska,HUN,Evropa,no
+INA,Indonezija,IDN,Azija,no
+IND,Indija,IND,Azija,no
+IOA,Samostojni olimpijski športniki,,,yes
+IRI,Iran,IRN,Azija,no
+IRL,Irska,IRL,Evropa,no
+IRQ,Irak,IRQ,Azija,no
+ISL,Islandija,ISL,Evropa,no
+ISR,Izrael,ISR,Azija,no
+ISV,Ameriški Deviški otoki,VIR,Severna Amerika,no
+ITA,Italija,ITA,Evropa,no
+IVB,Britanski Deviški otoki,VGB,Severna Amerika,no
+JAM,Jamajka,JAM,Severna Amerika,no
+JOR,Jordanija,JOR,Azija,no
+JPN,Japonska,JPN,Azija,no
+KAZ,Kazahstan,KAZ,Azija,no
+KEN,Kenija,KEN,Afrika,no
+KGZ,Kirgizistan,KGZ,Azija,no
+KIR,Kiribati,KIR,Oceanija,no
+KOR,Južna Koreja,KOR,Azija,no
+KOS,Kosovo,XKX,Evropa,no
+KSA,Saudova Arabija,SAU,Azija,no
+KUW,Kuvajt,KWT,Azija,no
+LAO,Laos,LAO,Azija,no
+LAT,Latvija,LVA,Evropa,no
+LBA,Libija,LBY,Afrika,no
+LBR,Liberija,LBR,Afrika,no
+LCA,Saint Lucia,LCA,Severna Amerika,no
+LES,Lesoto,LSO,Afrika,no
+LIB,Libanon,LBN,Azija,no
+LIE,Lihtenštajn,LIE,Evropa,no
+LTU,Litva,LTU,Evropa,no
+LUX,Luksemburg,LUX,Evropa,no
+MAD,Madagaskar,MDG,Afrika,no
+MAR,Maroko,MAR,Afrika,no
+MAS,Malezija,MYS,Azija,no
+MAW,Malavi,MWI,Afrika,no
+MDA,Moldavija,MDA,Evropa,no
+MDV,Maldivi,MDV,Azija,no
+MEX,Mehika,MEX,Severna Amerika,no
+MGL,Mongolija,MNG,Azija,no
+MHL,Marshallovi otoki,MHL,Oceanija,no
+MKD,Severna Makedonija,MKD,Evropa,no
+MLI,Mali,MLI,Afrika,no
+MLT,Malta,MLT,Evropa,no
+MNE,Črna gora,MNE,Evropa,no
+MON,Monako,MCO,Evropa,no
+MOZ,Mozambik,MOZ,Afrika,no
+MRI,Mauritius,MUS,Afrika,no
+MTN,Mavretanija,MRT,Afrika,no
+MYA,Mjanmar,MMR,Azija,no
+NAM,Namibija,NAM,Afrika,no
+NBO,Severni Borneo,,Azija,yes
+NCA,Nikaragva,NIC,Severna Amerika,no
+NED,Nizozemska,NLD,Evropa,no
+NEP,Nepal,NPL,Azija,no
+NFL,Nova Fundlandija,,Severna Amerika,yes
+NGR,Nigerija,NGA,Afrika,no
+NIG,Niger,NER,Afrika,no
+NOR,Norveška,NOR,Evropa,no
+NRU,Nauru,NRU,Oceanija,no
+NZL,Nova Zelandija,NZL,Oceanija,no
+OMA,Oman,OMN,Azija,no
+PAK,Pakistan,PAK,Azija,no
+PAN,Panama,PAN,Severna Amerika,no
+PAR,Paragvaj,PRY,Južna Amerika,no
+PER,Peru,PER,Južna Amerika,no
+PHI,Filipini,PHL,Azija,no
+PLE,Palestina,PSE,Azija,no
+PLW,Palau,PLW,Oceanija,no
+PNG,Papua Nova Gvineja,PNG,Oceanija,no
+POL,Poljska,POL,Evropa,no
+POR,Portugalska,PRT,Evropa,no
+PRK,Severna Koreja,PRK,Azija,no
+PUR,Portoriko,PRI,Severna Amerika,no
+QAT,Katar,QAT,Azija,no
+RHO,Rodezija,,Afrika,yes
+ROT,Ekipa beguncev,,,yes
+ROU,Romunija,ROU,Evropa,no
+RSA,Južnoafriška republika,ZAF,Afrika,no
+RUS,Rusija,RUS,Evropa,no
+RWA,Ruanda,RWA,Afrika,no
+SAA,Posarje,,Evropa,yes
+SAM,Samoa,WSM,Oceanija,no
+SCG,Srbija in Črna gora,,Evropa,yes
+SEN,Senegal,SEN,Afrika,no
+SEY,Sejšeli,SYC,Afrika,no
+SGP,Singapur,SGP,Azija,no
+SKN,Saint Kitts in Nevis,KNA,Severna Amerika,no
+SLE,Sierra Leone,SLE,Afrika,no
+SLO,Slovenija,SVN,Evropa,no
+SMR,San Marino,SMR,Evropa,no
+SOL,Salomonovi otoki,SLB,Oceanija,no
+SOM,Somalija,SOM,Afrika,no
+SRB,Srbija,SRB,Evropa,no
+SRI,Šrilanka,LKA,Azija,no
+SSD,Južni Sudan,SSD,Afrika,no
+STP,Sao Tome in Principe,STP,Afrika,no
+SUD,Sudan,SDN,Afrika,no
+SUI,Švica,CHE,Evropa,no
+SUR,Surinam,SUR,Južna Amerika,no
+SVK,Slovaška,SVK,Evropa,no
+SWE,Švedska,SWE,Evropa,no
+SWZ,Esvatini,SWZ,Afrika,no
+SYR,Sirija,SYR,Azija,no
+TAN,Tanzanija,TZA,Afrika,no
+TCH,Češkoslovaška,,Evropa,yes
+TGA,Tonga,TON,Oceanija,no
+THA,Tajska,THA,Azija,no
+TJK,Tadžikistan,TJK,Azija,no
+TKM,Turkmenistan,TKM,Azija,no
+TLS,Timor-Leste,TLS,Azija,no
+TOG,Togo,TGO,Afrika,no
+TPE,Tajvan,TWN,Azija,no
+TTO,Trinidad in Tobago,TTO,Severna Amerika,no
+TUN,Tunizija,TUN,Afrika,no
+TUR,Turčija,TUR,Azija,no
+TUV,Tuvalu,TUV,Oceanija,no
+UAE,Združeni arabski emirati,ARE,Azija,no
+UAR,Združena arabska republika,,Afrika,yes
+UGA,Uganda,UGA,Afrika,no
+UKR,Ukrajina,UKR,Evropa,no
+URS,Sovjetska zveza,,Evropa,yes
+URU,Urugvaj,URY,Južna Amerika,no
+USA,ZDA,USA,Severna Amerika,no
+UZB,Uzbekistan,UZB,Azija,no
+VAN,Vanuatu,VUT,Oceanija,no
+VEN,Venezuela,VEN,Južna Amerika,no
+VIE,Vietnam,VNM,Azija,no
+VIN,Saint Vincent in Grenadine,VCT,Severna Amerika,no
+VNM,Južni Vietnam,,Azija,yes
+WIF,Zahodnoindijska federacija,,Severna Amerika,yes
+YAR,Severni Jemen,,Azija,yes
+YEM,Jemen,YEM,Azija,no
+YMD,Južni Jemen,,Azija,yes
+YUG,Jugoslavija,,Evropa,yes
+ZAM,Zambija,ZMB,Afrika,no
+ZIM,Zimbabve,ZWE,Afrika,no
