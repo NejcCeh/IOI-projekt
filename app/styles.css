@@ -1,0 +1,431 @@
+:root {
+  --ink: #1c2a24;
+  --muted: #5a6962;
+  --paper: #f4f6f2;
+  --surface: #ffffff;
+  --line: #dde5df;
+  --green: #397b5d;
+  --green-dark: #244936;
+  --gold: #d49b32;
+  --silver: #9da9a6;
+  --bronze: #b86f4d;
+  --men: #33508a;
+  --women: #3f9d73;
+  --hatch-background: #eceeeb;
+  --hatch-line: #b4bcb6;
+  --small-text: 12px;
+  font-family: "Segoe UI", Arial, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+/* Reserve the scrollbar, so charts do not become too wide when it appears. */
+html {
+  overflow-y: scroll;
+  /* Moving through the page with the keyboard must not stop below the filter bar. */
+  scroll-padding-top: 110px;
+}
+
+/* Our own display values below would otherwise beat the hidden attribute. */
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.page-width {
+  width: min(1480px, calc(100% - 48px));
+  margin: 0 auto;
+}
+
+/* Rules shared by many elements */
+
+footer,
+.note,
+.legend,
+.no-data-message,
+#filters,
+.measure-label {
+  color: var(--muted);
+  font-size: var(--small-text);
+}
+
+.axis text,
+.cell text,
+.bar-value { font-size: var(--small-text); }
+
+button,
+.clickable,
+.selects-country,
+.year-label,
+.sport-label { cursor: pointer; }
+
+/* These lie on top of something that must still react to the mouse. */
+.outline path,
+.guide-line,
+.point-label,
+.row-outline,
+#tooltip { pointer-events: none; }
+
+/* Header and footer */
+
+.page-header {
+  padding: 24px 0 20px;
+  border-bottom: 1px solid #cedbd2;
+  background: linear-gradient(90deg, rgba(57, 123, 93, .08), rgba(57, 123, 93, 0) 65%);
+}
+
+.kicker {
+  margin: 0 0 6px;
+  color: var(--green);
+  font-size: var(--small-text);
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+h1 {
+  margin: 0;
+  font-size: 36px;
+  letter-spacing: -.04em;
+  line-height: 1.1;
+}
+
+.introduction {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 16px;
+}
+
+footer {
+  margin-top: 24px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  background: #edf1ed;
+}
+
+/* Cards */
+
+#charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  padding-top: 14px;
+}
+
+.card {
+  padding: 16px 20px;
+  border-top: 3px solid #bdcfc2;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.card-wide { grid-column: 1 / -1; }
+
+.card h2 {
+  margin: 0;
+  font-size: 18px;
+  letter-spacing: -.02em;
+}
+
+.subtitle {
+  margin: 2px 0 10px;
+  color: var(--green-dark);
+}
+
+.note {
+  min-height: 18px;
+  margin: 8px 0 0;
+}
+
+.no-data-message {
+  padding: 80px 0;
+  font-size: 14px;
+  text-align: center;
+}
+
+/* Filter bar */
+
+#filters {
+  position: sticky;
+  z-index: 5;
+  top: 0;
+  padding: 8px 0;
+  border-bottom: 1px solid #cedbd2;
+  background: var(--surface);
+  box-shadow: 0 2px 6px rgba(28, 42, 36, .08);
+}
+
+#filters .page-width {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 4px 8px;
+}
+
+#filters label {
+  display: grid;
+  gap: 2px;
+  font-weight: 600;
+}
+
+/* Fixed, because the names of countries and sports have very different lengths. */
+#country,
+#sport { width: 150px; }
+
+select,
+button {
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid #ccd8d0;
+  border-radius: 4px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--small-text);
+}
+
+select:focus-visible,
+button:focus-visible {
+  outline: 3px solid #9ec8ad;
+  outline-offset: 2px;
+}
+
+#reset {
+  color: var(--green-dark);
+  font-weight: 700;
+}
+
+/* Two rows of chips are as high as the filters, so the bar does not grow. */
+#chips {
+  display: flex;
+  flex: 1 1 360px;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+
+.chip {
+  max-width: 160px;
+  min-height: 24px;
+  overflow: hidden;
+  padding: 0 8px;
+  border-width: 2px;
+  border-radius: 999px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#limit-message {
+  flex: 1 0 100%;
+  margin: 0;
+  color: #a3271d;
+  font-weight: 600;
+}
+
+.measure-label {
+  display: block;
+  margin-top: 4px;
+}
+
+/* Charts */
+
+.plot {
+  margin-top: 10px;
+  overflow-x: auto;
+}
+
+svg {
+  display: block;
+  font-size: 13px;
+}
+
+svg text { fill: var(--ink); }
+
+.gold { background: var(--gold); fill: var(--gold); }
+.silver { background: var(--silver); fill: var(--silver); }
+.bronze { background: var(--bronze); fill: var(--bronze); }
+
+.country {
+  stroke: #fff;
+  stroke-width: .5;
+}
+
+.outline path { fill: none; }
+
+.outline-halo {
+  stroke: #fff;
+  stroke-width: 6;
+}
+
+.outline-line { stroke-width: 3; }
+
+.clickable:hover { opacity: .8; }
+
+.hatch-background { fill: var(--hatch-background); }
+
+.hatch-line {
+  stroke: var(--hatch-line);
+  stroke-width: 3;
+}
+
+.click-area { fill: transparent; }
+.ranking-row:hover .click-area { fill: #eef3ef; }
+.selected-label { font-weight: 700; }
+
+/* Time chart */
+
+.axis path,
+.axis line { stroke: #aab5ad; }
+.grid path { display: none; }
+.grid line { stroke: var(--line); }
+
+.panel-title { font-weight: 600; }
+.panel-message { fill: var(--muted); }
+
+.series-line {
+  fill: none;
+  stroke-width: 2;
+}
+
+.winter-line { stroke-dasharray: 6 4; }
+
+.brush .selection {
+  fill: var(--green);
+  fill-opacity: .16;
+  stroke: var(--green);
+}
+
+.guide-line { stroke: var(--muted); }
+
+/* Scatter plot */
+
+.point {
+  fill: var(--green);
+  fill-opacity: .45;
+  stroke: #fff;
+}
+
+.point-selected { fill-opacity: 1; }
+
+.point-label {
+  font-weight: 700;
+  /* A white edge keeps names readable on top of other points. */
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 4px;
+}
+
+/* Heatmap */
+
+/* Cells cannot be clicked. Without this, their numbers would show a text cursor. */
+.cell { cursor: default; }
+
+.cell text {
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.cell .on-dark { fill: #fff; }
+/* Only the color fades; the numbers stay readable. */
+.outside-period rect { opacity: .3; }
+text.outside-period,
+.outside-period text,
+.outside-period .on-dark { fill: var(--muted); }
+.season-line { stroke: var(--muted); }
+
+.year-label:hover,
+.sport-label:hover { text-decoration: underline; }
+
+.row-outline {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+
+/* Demographics */
+
+.men { background: var(--men); fill: var(--men); }
+.women { background: var(--women); fill: var(--women); }
+
+.women-share {
+  margin: 12px 0 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.bar-value { text-anchor: middle; }
+
+/* Legends */
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 10px;
+}
+
+.swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 5px;
+  border: 1px solid #aab5ad;
+  vertical-align: -2px;
+}
+
+.swatch-hatch {
+  background: repeating-linear-gradient(
+    -45deg, var(--hatch-line) 0 2px, var(--hatch-background) 2px 5px
+  );
+}
+
+.line-key {
+  display: inline-block;
+  width: 28px;
+  margin-right: 5px;
+  border-top: 2px solid var(--ink);
+  vertical-align: 4px;
+}
+
+.line-key-winter { border-top-style: dashed; }
+
+.legend-range {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  width: 260px;
+}
+
+.legend-scale {
+  grid-column: 1 / -1;
+  height: 14px;
+}
+
+.legend-middle { text-align: center; }
+.legend-highest { text-align: right; }
+
+#tooltip {
+  position: fixed;
+  z-index: 10;
+  max-width: 320px;
+  padding: 8px 10px;
+  border: 1px solid #bccdc2;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 3px 12px rgba(28, 42, 36, .18);
+  font-size: 13px;
+}
+
+#tooltip div:first-child { font-weight: 700; }
+
+@media (max-width: 1000px) {
+  #charts { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* On a phone the bar would fill half of the screen, so there it scrolls away. */
+@media (max-width: 600px) {
+  #filters { position: static; }
+}
