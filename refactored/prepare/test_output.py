@@ -116,13 +116,34 @@ def test_economy_matches_the_world_bank(data):
             assert actual == (None if expected is None else int(expected))
 
 
-def test_economy_leaves_out_what_has_no_data(data):
+def test_economy_has_a_row_for_every_participation(data):
+    economy = decode(data, "economy")
+    participants = decode(data, "participants")
+    keys = ["games", "country"]
+    expected = set(participants[keys].itertuples(index=False, name=None))
+    assert set(economy[keys].itertuples(index=False, name=None)) == expected
+
+
+def test_every_medal_belongs_to_a_participation(data):
+    # The page adds up medals along the rows of "economy"; a medal without a row
+    # there would silently disappear from the charts.
+    medals = pd.DataFrame(data["medals"])
+    economy = pd.DataFrame(data["economy"])
+    keys = ["games", "country"]
+    with_medals = set(medals[keys].itertuples(index=False, name=None))
+    taking_part = set(economy[keys].itertuples(index=False, name=None))
+    assert with_medals <= taking_part
+
+
+def test_economy_has_no_value_where_none_exists(data):
     nocs = {country["noc"]: country for country in data["countries"]}
     economy = decode(data, "economy")
-    assert economy["year"].min() == 1960
-    assert not any(nocs[noc]["historical"] for noc in economy["country"])
+    has_value = economy["gdp"].notna() | economy["population"].notna()
+    known = economy[has_value]
+    assert known["year"].min() == 1960
+    assert not any(nocs[noc]["historical"] for noc in known["country"])
     current = {noc for noc, country in nocs.items() if not country["historical"]}
-    assert current - set(economy["country"]) == {"TPE", "COK"}
+    assert current - set(known["country"]) == {"TPE", "COK"}
 
 
 def test_distinct_athletes(data):

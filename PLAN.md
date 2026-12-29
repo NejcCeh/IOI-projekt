@@ -150,7 +150,7 @@ Six charts, instead of 12 now.
 | 1. **Map** | Where are the successful countries? | medals, population | Click selects a country. Switch: medals / per million |
 | 2. **Ranking** (bars, gold-silver-bronze) | Who is best? | medals, athlete medals | Switch: countries / continents / athletes. Click on a country selects it |
 | 3. **Time chart** (two panels, one time axis) | How do success and wealth develop? | medals, participants, economy | Drag to select a period. Switch: medals / per million / athletes. Lower panel: GDP per capita |
-| 4. **Scatter plot** | Do rich countries win more? | medals, economy | Click selects a country. Switch: medals / per million. Logarithmic GDP axis |
+| 4. **Scatter plot** | Do rich countries win more? | medals, economy | Click selects a country. Switch: medals / per million. Logarithmic GDP axis. Selected countries show their names |
 | 5. **Heatmap** | Which sports is a country strong in, and when? | medals | Click on a row selects a sport, click on a column selects that Games |
 | 6. **Demographics** (age groups, men and women side by side, share of women as text) | Who takes part? | participants | None of its own; reacts to the others |
 
@@ -163,8 +163,14 @@ Six charts, instead of 12 now.
 - GDP is in current US dollars, not corrected for inflation. Comparing countries within one period is fine; growth over time is overstated.
 
 **Chart behaviour**
+- Clicking a sixth country changes nothing and shows a short message, in both modes.
+- Ranking: if countries or athletes are tied at the cut-off, a note says how many more have as many medals. Equal totals share a rank; the one with more golds is listed first.
+- Ranking of continents: the continents of selected countries are bold. Special teams without a continent are left out. Ranking of athletes: a color shows for which selected country they competed.
+- Demographics: one card over the full width. It keeps the medal control (decision 4); a note says that it has no effect there.
 - Time chart: summer and winter are separate lines (solid and dashed) and are never joined. The x axis is a real scale of years.
-- Heatmap: a click on a column sets period and season to that Games. A second click brings back the previous selection.
+- Heatmap: one card over the full width. Summer Games come first, then winter Games; each cell shows its number of medals. Sports without medals in the selection are hidden and counted below. Blank means that the sport was not held or the country was not there.
+- Heatmap: the year above a column and the name of a sport are clicked, not the cells, because a cell belongs to both.
+- Heatmap: a click on a column sets period and season to that Games. A click on the selected column returns to all years and both seasons. The previous selection is not stored.
 - Map: it has a color legend. "0 medalj" and "ni podatkov" look clearly different.
 - Countries without a map shape can be selected in the control strip.
 - Every chart shows its current selection in its title or subtitle.
@@ -208,9 +214,9 @@ One file, `data.json`. Tables are stored by column, because repeating the key na
 | `medals` | medals of a country in a sport, Games and type | 10,854 | 0.14 MB | charts 1-5 |
 | `athleteMedals` + `athleteNames` | the same per athlete (27,822 medalists) | 37,065 | 1.6 MB | ranking of athletes |
 | `participants` | one athlete in one sport at one Games | 185,225 | 3.8 MB | demographics, athletes in the time chart |
-| `economy` | one country at one Games, if it has GDP or population | 2,972 | 0.08 MB | charts 1, 3, 4 |
+| `economy` | one country at one Games it took part in; missing values are `null` | 3,803 | 0.10 MB | charts 1, 3, 4 |
 
-**Total: 5.6 MB** (measured), close to today's 5.3 MB. The map file shrinks from 0.84 MB to 0.25 MB because we keep only code and shape.
+**Total: 5.65 MB** (measured), close to today's 5.3 MB. The map file shrinks from 0.84 MB to 0.25 MB because we keep only code and shape.
 
 **Counting distinct athletes.** Filter `participants`, then count different `athlete` numbers with a `Set`. An athlete at three Games or in two sports counts once. For age we take the age at the first Games in the selection. Example: Judo 2000-2016 has 1,410 athletes, while the sum over Games gives 1,941. One full pass over 185,222 rows took about 14 ms in Node, so no preparation step is needed.
 
@@ -233,30 +239,36 @@ Left out because no chart uses them: height, weight, host city, event names, tot
 
 ```
 refactored/
-  index.html            page and chart containers                    ~110 lines
-  styles.css                                                          ~200
+  index.html            page and chart containers                    ~160 lines
+  styles.css                                                          ~420
   README.md             how to run, data sources
   lib/d3.min.js         copy of the existing file
   data/                 data.json, world.json and the five hand tables
   prepare/
-    main.py             runs the steps, writes the files               ~50
+    main.py             table of contents: runs the steps              ~15
+    tables.py           arranges all tables for data.json             ~100
+    write.py            writes one JSON file                           ~15
     load.py             reads CSVs, applies corrections and rules      ~90
     medals.py           is_team_event, count_medals, athlete_medals    ~80
     economy.py          joins GDP and population by code               ~50
     world_map.py        shrinks the map file, fixes the codes          ~30
     test_output.py      checks from section 8                          ~90
   js/
-    main.js             loads data, creates charts                     ~50
+    main.js             table of contents: loads data, creates charts  ~20
+    load.js             loads each data file once                      ~20
+    status.js           loading and error message                      ~15
+    card.js             joins a chart with its controls and subtitle   ~25
     selection.js        shared state, linked/unlinked                  ~70
-    calculate.js        ALL calculations in the browser               ~130
-    calculate.test.js   tests for them, run with Node                  ~60
+    calculate.js        ALL calculations in the browser               ~390
+    calculate.test.js   tests for them, run with Node                  ~210
     controls.js         one control strip, used by every chart         ~90
-    helpers.js          axes, tooltip, colors, number format, empty    ~90
+    colorscale.js       colors and legend for map and heatmap          ~35
+    helpers.js          axes, tooltip, colors, number format, empty    ~140
     charts/map.js ranking.js timeline.js scatter.js
-           heatmap.js demographics.js                          70-120 each
+           heatmap.js demographics.js                          140-260 each
 ```
 
-About 1,550-1,700 lines in total; `app.js`, `prepare_data.py`, `index.html` and `styles.css` have 2,092 now, in denser code. The estimate is ours, not measured.
+After step 5: about 3250 lines in total, tests included (measured). Our first estimate was 1,550-1,700. The old `app.js`, `prepare_data.py`, `index.html` and `styles.css` have 2,092, in denser code.
 
 **How it works, in four sentences**
 1. `selection.js` holds the selection: `{countries, sport, fromYear, toYear, season, medal}`.
@@ -264,7 +276,7 @@ About 1,550-1,700 lines in total; `app.js`, `prepare_data.py`, `index.html` and 
 3. That function updates the selection and calls `draw(selection)` on the charts that must change. This is the only place that updates charts.
 4. Each chart asks `calculate.js` for its numbers and draws them.
 
-**Main functions in `calculate.js`:** `filterRows`, `countMedals(selection, groupBy)`, `countAthletes`, `ageAndGender`, `economyAverage`, `medalsPerMillion`. Medals are counted from raw rows once, in `medals.py`; the browser only adds them up in `countMedals`.
+**Main functions in `calculate.js`, one per chart:** `summarizeCountries`, `rankCountries`, `rankContinents`, `rankAthletes`, `buildTimeline`, `compareWithGdp`, `buildHeatmap`, `buildDemographics`. Medals are counted from raw rows once, in `medals.py`; the browser only adds them up in `countMedals`.
 
 **Every chart file has the same form:** `createChart(container, onSelect)` returns `{draw(selection)}`. Learn one and you can explain all six.
 
@@ -278,7 +290,7 @@ Python uses pandas, as now. Start with `python -m http.server`; ES modules do no
 
 `?mode=linked` (default) and `?mode=unlinked`.
 
-- **Same in both:** six charts, data, layout, colors, tooltips and controls. Every chart has the same small control strip (country, sport, period, season, medal type), without controls that do not apply to it.
+- **Same in both:** six charts, data, layout, colors, tooltips and controls. Every chart has the same small control strip (country, sport, period, season, medal type). If a control has no effect on a chart, a note says so.
 - **The only difference:** linked mode has one selection shared by all charts. Unlinked mode has one selection per chart, so a click or a control changes only that chart.
 
 In code this is one decision in `selection.js`: update all charts or one. Every task can be solved in both modes; in unlinked mode the user must repeat the selection.
@@ -367,7 +379,7 @@ Calculations in the browser (`calculate.test.js`, from step 2 on): medals per mi
 
 ## 9. Build order
 
-After each step we stop, report and wait for "next". Each finished step is one commit on the branch `refactor`.
+After each step we stop, report and wait for "next". Each finished step is one commit on the branch `refactor`, made by the students.
 
 | Step | Result you can open and check | By |
 |---|---|---|

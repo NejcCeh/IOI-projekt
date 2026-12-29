@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="sl">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Olimpijske igre skozi podatke</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="styles.css">
+    <!-- d3.min.js creates the global variable d3, which all charts use. -->
+    <script defer src="lib/d3.min.js"></script>
+    <script type="module" src="js/main.js"></script>
+  </head>
+  <body>
+    <header class="page-header">
+      <div class="page-width">
+        <p class="kicker">Informacijska vizualizacija · 1896–2016</p>
+        <h1>Olimpijske igre skozi podatke</h1>
+        <p class="introduction">
+          Kako se olimpijska uspešnost držav povezuje s športom, časom in gospodarsko
+          razvitostjo?
+        </p>
+      </div>
+    </header>
+
+    <main class="page-width">
+      <!-- Stays visible if the page is opened without a local web server. -->
+      <p id="status">
+        Podatki se nalagajo … Če se stran ne prikaže, jo odprite prek lokalnega
+        spletnega strežnika (python -m http.server).
+      </p>
+
+      <div id="charts" hidden>
+        <section id="map" class="card">
+          <h2>Zemljevid: kje so uspešne države?</h2>
+          <p class="subtitle"></p>
+          <div class="controls"></div>
+          <label class="measure-label">
+            Barva prikazuje
+            <select class="measure">
+              <option value="total">število medalj</option>
+              <option value="perMillion">medalje na milijon prebivalcev</option>
+            </select>
+          </label>
+          <div class="plot"></div>
+          <div class="legend">
+            <span><i class="swatch swatch-hatch"></i>ni podatkov</span>
+            <span><i class="swatch legend-zero"></i>0 medalj</span>
+            <span class="legend-range">
+              <i class="legend-scale"></i>
+              <span>več kot 0</span>
+              <span class="legend-middle"></span>
+              <span class="legend-highest"></span>
+            </span>
+          </div>
+          <p class="note"></p>
+        </section>
+
+        <section id="ranking" class="card">
+          <h2>Lestvica: kdo je osvojil največ medalj?</h2>
+          <p class="subtitle"></p>
+          <div class="controls"></div>
+          <label class="measure-label">
+            Lestvica prikazuje
+            <select class="measure">
+              <option value="countries">države</option>
+              <option value="continents">celine</option>
+              <option value="athletes">športnike</option>
+            </select>
+          </label>
+          <div class="plot"></div>
+          <div class="legend">
+            <span><i class="swatch gold"></i>zlate</span>
+            <span><i class="swatch silver"></i>srebrne</span>
+            <span><i class="swatch bronze"></i>bronaste</span>
+          </div>
+          <p class="note"></p>
+        </section>
+
+        <section id="timeline" class="card">
+          <h2>Razvoj: kako se spreminjata uspeh in bogastvo?</h2>
+          <p class="subtitle"></p>
+          <div class="controls"></div>
+          <label class="measure-label">
+            Zgornji graf prikazuje
+            <select class="measure">
+              <option value="total">število medalj</option>
+              <option value="perMillion">medalje na milijon prebivalcev</option>
+              <option value="athletes">število športnikov</option>
+            </select>
+          </label>
+          <div class="plot"></div>
+          <div class="legend">
+            <span><i class="line-key"></i>poletne igre</span>
+            <span><i class="line-key line-key-winter"></i>zimske igre</span>
+            <span>Povlecite po grafu, da izberete obdobje. Klik zunaj izbranega obdobja spet izbere vsa leta.</span>
+          </div>
+          <p class="note"></p>
+        </section>
+
+        <section id="scatter" class="card">
+          <h2>Bogastvo: ali bogatejše države osvojijo več medalj?</h2>
+          <p class="subtitle"></p>
+          <div class="controls"></div>
+          <label class="measure-label">
+            Navpična os prikazuje
+            <select class="measure">
+              <option value="total">število medalj</option>
+              <option value="perMillion">medalje na milijon prebivalcev</option>
+            </select>
+          </label>
+          <div class="plot"></div>
+          <div class="legend">
+            <span>Vsaka pika je ena država. Klik na piko izbere državo.</span>
+          </div>
+          <p class="note"></p>
+        </section>
+
+        <section id="heatmap" class="card card-wide">
+          <h2>Športi: v čem in kdaj so države uspešne?</h2>
+          <p class="subtitle"></p>
+          <div class="controls"></div>
+          <div class="legend">
+            <span><i class="swatch"></i>športa ni bilo ali država ni nastopila na igrah</span>
+            <span><i class="swatch legend-zero"></i>0 medalj</span>
+            <span class="legend-range">
+              <i class="legend-scale"></i>
+              <span>več kot 0</span>
+              <span class="legend-middle"></span>
+              <span class="legend-highest"></span>
+            </span>
+            <span>Klik na leto izbere igre, klik na ime športa izbere šport. Ponovni klik izbiro odstrani.</span>
+          </div>
+          <div class="plot"></div>
+          <p class="note"></p>
+        </section>
+
+        <section id="demographics" class="card card-wide">
+          <h2>Športniki: kdo nastopa na igrah?</h2>
+          <p class="subtitle"></p>
+          <div class="controls"></div>
+          <p class="women-share"></p>
+          <div class="plot"></div>
+          <div class="legend">
+            <span><i class="swatch men"></i>moški</span>
+            <span><i class="swatch women"></i>ženske</span>
+          </div>
+          <p class="note"></p>
+        </section>
+      </div>
+    </main>
+
+    <footer>
+      <p class="page-width">
+        Podatki: Kaggle (120 years of Olympic history), Svetovna banka, Natural Earth.
+        Ekipna medalja šteje enkrat. Igre leta 1906 in umetniška tekmovanja niso
+        vključena. Nekdanje države so prikazane ločeno, kot so nastopale.
+      </p>
+    </footer>
+
+    <div id="tooltip" hidden></div>
+  </body>
+</html>
