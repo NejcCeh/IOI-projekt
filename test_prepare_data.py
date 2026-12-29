@@ -1,96 +1,98 @@
-import unittest
 import json
-from pathlib import Path
 
-import prepare_data
-
-
-class MedalAndEditionTests(unittest.TestCase):
-    def test_two_person_bobsleigh_is_team_medal(self):
-        team_sizes = {
-            (2014, "Winter", "GER", "Bobsleigh",
-             "Bobsleigh Men's Two", "Gold", "Germany-1"): 2,
-        }
-        self.assertTrue(prepare_data.is_team_medal(
-            team_sizes, 2014, "Winter", "GER", "Bobsleigh",
-            "Bobsleigh Men's Two", "Gold", "Germany-1",
-        ))
-
-    def test_two_person_sailing_is_team_medal(self):
-        team_sizes = {
-            (2016, "Summer", "NZL", "Sailing",
-             "Sailing Women's Two Person Dinghy", "Silver", "New Zealand"): 2,
-        }
-        self.assertTrue(prepare_data.is_team_medal(
-            team_sizes, 2016, "Summer", "NZL", "Sailing",
-            "Sailing Women's Two Person Dinghy", "Silver", "New Zealand",
-        ))
-
-    def test_individual_medal_uses_athlete_level_key(self):
-        team_sizes = {
-            (2016, "Summer", "USA", "Swimming",
-             "Swimming Men's 100 metres Freestyle", "Gold", "United States"): 1,
-        }
-        self.assertFalse(prepare_data.is_team_medal(
-            team_sizes, 2016, "Summer", "USA", "Swimming",
-            "Swimming Men's 100 metres Freestyle", "Gold", "United States",
-        ))
-
-    def test_edition_id_keeps_year_and_season(self):
-        self.assertEqual(prepare_data.edition_id(2016, "Summer"), "2016-summer")
-        self.assertEqual(prepare_data.edition_id(2014, "Winter"), "2014-winter")
-
-    def test_normalized_medal_values_use_positive_denominators(self):
-        self.assertEqual(
-            prepare_data.medals_per_million(10, 20_000_000),
-            0.5,
-        )
-        self.assertEqual(
-            prepare_data.medals_per_100_athletes(10, 500),
-            2.0,
-        )
-        self.assertIsNone(prepare_data.medals_per_million(10, 0))
-        self.assertIsNone(prepare_data.medals_per_100_athletes(10, 0))
-        self.assertIsNone(prepare_data.gdp_per_capita(100, 0))
-
-    def test_gdp_payload_reference_results_and_normalized_fields(self):
-        output = Path(prepare_data.OUTPUT)
-        text = output.read_text(encoding="utf-8")
-        payload = json.loads(text.split("=", 1)[1].strip().rstrip(";"))
-        edition = next(
-            item for item in payload["editions"]
-            if item["year"] == 2016 and item["season"] == "Summer"
-        )
-        usa = next(
-            country for country in edition["countries"]
-            if country["name"] == "USA"
-        )
-        self.assertEqual(
-            (usa["gold"], usa["silver"], usa["bronze"], usa["total"]),
-            (46, 37, 38, 121),
-        )
-        usa_gdp = next(
-            point for point in edition["gdpPoints"]
-            if point["name"] == "USA"
-        )
-        self.assertGreater(usa_gdp["gdp"], 0)
-        self.assertGreater(usa_gdp["population"], 0)
-        self.assertGreater(usa_gdp["gdpPerCapita"], 0)
-        self.assertGreater(usa_gdp["medalsPerMillion"], 0)
-        self.assertGreater(usa_gdp["medalsPer100Athletes"], 0)
-
-    def test_event_timeline_contains_one_row_per_edition(self):
-        output = Path(prepare_data.OUTPUT)
-        text = output.read_text(encoding="utf-8")
-        payload = json.loads(text.split("=", 1)[1].strip().rstrip(";"))
-        for row in payload["eventTimeline"]:
-            timeline = row["timeline"]
-            edition_keys = {
-                (item["year"], item["season"])
-                for item in timeline
-            }
-            self.assertEqual(len(edition_keys), len(timeline))
+import numpy as np
+import pandas as pd
 
 
-if __name__ == "__main__":
-    unittest.main()
+def load_final():
+    with open("olympics-data.json", encoding="utf-8") as file:
+        return json.load(file)
+
+
+def test_candidate_keys_and_reference_results():
+    tables = load_final()
+    country_editions = pd.DataFrame(tables["countryEditions"])
+
+    assert not country_editions.duplicated(["edition_id", "country_id"]).any()
+    usa = country_editions[
+        (country_editions["edition_id"] == "2016-summer") &
+        (country_editions["country_id"] == "USA")
+    ].iloc[0]
+    assert tuple(usa[["gold", "silver", "bronze", "medal_count"]]) == (46, 37, 38, 121)
+
+    norway = country_editions[
+        (country_editions["edition_id"] == "2014-winter") &
+        (country_editions["country_id"] == "NOR")
+    ].iloc[0]
+    assert tuple(norway[["gold", "silver", "bronze", "medal_count"]]) == (11, 5, 10, 26)
+
+
+def test_candidate_unique_keys_and_normalized_values():
+    tables = load_final()
+    country_editions = pd.DataFrame(tables["countryEditions"])
+    country_sports = pd.DataFrame(tables["countrySports"])
+    edition_stats = pd.DataFrame(tables["editionStats"])
+    sport_editions = pd.DataFrame(tables["sportEditions"])
+
+    assert not country_sports.duplicated(["edition_id", "country_id", "sport"]).any()
+    assert not edition_stats.duplicated(["edition_id"]).any()
+    assert not sport_editions.duplicated(["edition_id", "sport"]).any()
+
+    population = country_editions["population"].gt(0)
+    expected = (
+        country_editions.loc[population, "medal_count"] * 1000000
+        / country_editions.loc[population, "population"]
+    )
+    assert np.allclose(expected, country_editions.loc[population, "medals_per_million"])
+
+    athletes = country_editions["athlete_count"].gt(0)
+    expected = (
+        country_editions.loc[athletes, "medal_count"] * 100
+        / country_editions.loc[athletes, "athlete_count"]
+    )
+    assert np.allclose(expected, country_editions.loc[athletes, "medals_per_100_athletes"])
+
+
+def test_candidate_2016_coverage_and_finite_values():
+    tables = load_final()
+    edition_2016 = pd.DataFrame(tables["countryEditions"])
+    edition_2016 = edition_2016[edition_2016["edition_id"] == "2016-summer"]
+    assert len(edition_2016) == 207
+    assert int(edition_2016["gdp"].notna().sum()) == 192
+    assert int(edition_2016["population"].notna().sum()) == 195
+    assert int(edition_2016["ambiguous_gdp"].sum()) == 2
+
+    edition_stats = pd.DataFrame(tables["editionStats"])
+    assert edition_stats["edition_id"].str.fullmatch(r"\d{4}-(summer|winter)").all()
+
+
+def test_candidate_gdp_per_capita_and_cross_table_medals():
+    tables = load_final()
+    country_editions = pd.DataFrame(tables["countryEditions"])
+    country_sports = pd.DataFrame(tables["countrySports"])
+    sport_editions = pd.DataFrame(tables["sportEditions"])
+
+    valid_gdp = country_editions["gdp_per_capita"].notna()
+    expected_gdp = (
+        country_editions.loc[valid_gdp, "gdp"]
+        / country_editions.loc[valid_gdp, "population"]
+    )
+    assert np.allclose(expected_gdp, country_editions.loc[valid_gdp, "gdp_per_capita"])
+
+    total = int(country_editions["medal_count"].sum())
+    assert int(country_sports["medal_count"].sum()) == total
+    assert int(sport_editions["medal_count"].sum()) == total
+
+
+def test_historical_delegation_display_names():
+    tables = load_final()
+    country_editions = pd.DataFrame(tables["countryEditions"])
+    names = dict(zip(
+        country_editions["country_id"],
+        country_editions["country_name"],
+    ))
+    assert names["URS"] == "Soviet Union"
+    assert names["YUG"] == "Yugoslavia"
+    assert names["GDR"] == "East Germany"
+    assert names["FRG"] == "West Germany"
+    assert names["TCH"] == "Czechoslovakia"
