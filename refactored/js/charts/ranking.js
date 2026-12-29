@@ -16,25 +16,20 @@ const MARK_WIDTH = 6;
 const MAX_NAME_LENGTH = 28;
 const MEDAL_CLASSES = ["gold", "silver", "bronze"];
 
-export function createRanking(card, { data }, { colorOf, getSelection, toggleCountry }) {
-  const plot = card.querySelector(".plot");
-  const note = card.querySelector(".note");
-  const viewSelect = card.querySelector(".measure");
+export function createRanking(parts, { data }, { colorOf, toggleCountry }) {
+  const { plot, note, measureSelect } = parts;
   // Every view lists its entries, best first, and explains itself in the note.
   const views = {
     countries: { listEntries: listCountries, describe: describeCountries },
     continents: { listEntries: listContinents, describe: describeContinents },
     athletes: { listEntries: listAthletes, describe: describeAthletes },
   };
-  // Like on the map, this switch never spreads to other charts.
-  viewSelect.addEventListener("change", () => draw(getSelection()));
 
   function draw(selection) {
-    const view = views[viewSelect.value];
+    const view = views[measureSelect.value];
     const ranking = view.listEntries(selection);
     const rows = chooseRows(ranking);
     note.textContent = view.describe(ranking, countHiddenTies(ranking, rows), selection);
-    hideTooltip();
     if (rows.length === 0) {
       showNoData(plot);
       return;
@@ -68,13 +63,11 @@ export function createRanking(card, { data }, { colorOf, getSelection, toggleCou
     });
   }
 
-  // A continent is highlighted if a selected country lies there.
   function listContinents(selection) {
-    const selected = selection.countries.map((country) => data.countries[country].continent);
     return rankContinents(data, selection).map((entry) => ({
       ...entry,
       name: entry.continent,
-      isSelected: selected.includes(entry.continent),
+      isSelected: false,
       color: null,
     }));
   }
@@ -91,28 +84,17 @@ export function createRanking(card, { data }, { colorOf, getSelection, toggleCou
   }
 
   function describeCountries(ranking, tiedCount, selection) {
-    const messages = [];
-    if (tiedCount > 0) {
-      messages.push(`Neprikazane države z enakim številom medalj kot 10. vrstica: ${tiedCount}.`);
-    }
-    messages.push(describeAbsent(data, ranking, selection.countries));
-    return messages.join(" ");
+    const ties = describeTies("Neprikazane države", tiedCount);
+    return `${ties} ${describeAbsent(data, ranking, selection.countries)}`;
   }
 
-  function describeContinents(ranking, tiedCount, selection) {
-    const messages = ["Samostojni športniki in ekipa beguncev ne spadajo v nobeno celino."];
-    if (selection.countries.length > 0) {
-      messages.push("Krepko so označene celine izbranih držav.");
-    }
-    return messages.join(" ");
+  function describeContinents() {
+    return "Samostojni športniki in ekipa beguncev ne spadajo v nobeno celino.";
   }
 
   function describeAthletes(ranking, tiedCount) {
-    const messages = ["Ekipna medalja tukaj šteje vsakemu članu ekipe."];
-    if (tiedCount > 0) {
-      messages.push(`Neprikazani športniki z enakim številom medalj kot 10. vrstica: ${tiedCount}.`);
-    }
-    return messages.join(" ");
+    const ties = describeTies("Neprikazani športniki", tiedCount);
+    return `Ekipna medalja tukaj šteje vsakemu članu ekipe. ${ties}`;
   }
 
   function addRowGroups(svg, rows, y) {
@@ -123,7 +105,7 @@ export function createRanking(card, { data }, { colorOf, getSelection, toggleCou
       .attr("transform", (row, position) => `translate(0, ${y(position)})`)
       .on("mousemove", (event, row) => showTooltip(event, describeRow(row)))
       .on("mouseleave", hideTooltip);
-    if (viewSelect.value === "countries") {
+    if (measureSelect.value === "countries") {
       groups.classed("selects-country", true)
         .on("click", (event, row) => toggleCountry(row.country));
     }
@@ -136,7 +118,7 @@ export function createRanking(card, { data }, { colorOf, getSelection, toggleCou
       `Mesto: ${row.rank}, medalje: ${formatNumber(row.total)}`,
       describeMedals(row.medals),
     ];
-    if (viewSelect.value === "athletes") {
+    if (measureSelect.value === "athletes") {
       lines.push(`Država: ${countryNames(data, row.countries)}`);
     }
     return lines;
@@ -153,15 +135,19 @@ function chooseRows(ranking) {
 
 // How many entries have as many medals as the last of the top ten, but no row?
 function countHiddenTies(ranking, rows) {
-  if (ranking.length <= TOP_COUNT) {
-    return 0;
-  }
-  const lastTotal = ranking[TOP_COUNT - 1].total;
+  const lastTotal = ranking[TOP_COUNT - 1]?.total ?? 0;
   if (lastTotal === 0) {
     return 0;
   }
   const isTied = (row) => row.total === lastTotal;
   return ranking.filter(isTied).length - rows.filter(isTied).length;
+}
+
+function describeTies(label, tiedCount) {
+  if (tiedCount === 0) {
+    return "";
+  }
+  return `${label} z enakim številom medalj kot 10. vrstica: ${tiedCount}.`;
 }
 
 // The colored mark shows a selected country.

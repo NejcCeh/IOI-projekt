@@ -1,8 +1,9 @@
 // Scatter plot: do rich countries win more medals?
 import { compareWithGdp } from "../calculate.js";
 import {
-  MEDAL_MEASURES, VALUE_TICK_COUNT, addValueAxis, countryNames, describeAbsent,
-  formatDecimal, formatNumber, hideTooltip, showNoData, showTooltip, startDrawing,
+  MEDAL_MEASURES, addBottomAxis, addTitle, addValueAxis, countryNames, createValueScale,
+  describeAbsent, formatDecimal, formatNumber, hideTooltip, showNoData, showTooltip,
+  startDrawing,
 } from "../helpers.js";
 
 const HEIGHT = 390;
@@ -15,18 +16,13 @@ const DOT_RADIUS = 5;
 const SELECTED_RADIUS = 7;
 const LABEL_GAP = 5;
 
-export function createScatter(card, { data }, { colorOf, getSelection, toggleCountry }) {
-  const plot = card.querySelector(".plot");
-  const note = card.querySelector(".note");
-  const measureSelect = card.querySelector(".measure");
-  // Like on the map, this switch never spreads to other charts.
-  measureSelect.addEventListener("change", () => draw(getSelection()));
+export function createScatter(parts, { data }, { colorOf, toggleCountry }) {
+  const { plot, note, measureSelect } = parts;
 
   function draw(selection) {
     const measure = MEDAL_MEASURES[measureSelect.value];
     const summaries = compareWithGdp(data, selection);
     const points = summaries.filter((summary) => summary.gdpPerCapita !== null);
-    hideTooltip();
     note.textContent = describeMissing(summaries, selection.countries);
     if (points.length === 0) {
       showNoData(plot);
@@ -34,10 +30,8 @@ export function createScatter(card, { data }, { colorOf, getSelection, toggleCou
     }
     const { svg, width } = startDrawing(plot, HEIGHT);
     const x = createGdpScale(points, width);
-    const y = d3.scaleLinear()
-      .domain([0, d3.max(points, measure.read) || 1])
-      .nice(VALUE_TICK_COUNT)
-      .range([HEIGHT - MARGIN.bottom, MARGIN.top]);
+    const highest = d3.max(points, measure.read);
+    const y = createValueScale(highest, HEIGHT - MARGIN.bottom, MARGIN.top);
     addAxes(svg, x, y, measure);
     const isSelected = (point) => selection.countries.includes(point.country);
     // Selected countries come last, so no other point covers them.
@@ -119,22 +113,13 @@ function createGdpScale(points, width) {
 
 function addAxes(svg, x, y, measure) {
   addValueAxis(svg, x, y, measure);
-  svg.append("text")
-    .attr("class", "panel-title")
-    .attr("y", TITLE_Y)
-    .text(measure.title);
+  addTitle(svg, measure.title, TITLE_Y);
 
   const [lowest, highest] = x.domain();
   const ticks = GDP_TICKS.filter((tick) => tick >= lowest && tick <= highest);
   const axis = d3.axisBottom(x).tickValues(ticks).tickFormat(formatNumber);
-  svg.append("g")
-    .attr("class", "axis")
-    .attr("transform", `translate(0, ${HEIGHT - MARGIN.bottom})`)
-    .call(axis);
-  svg.append("text")
-    .attr("class", "panel-title")
+  addBottomAxis(svg, axis, HEIGHT - MARGIN.bottom);
+  addTitle(svg, "BDP na prebivalca (tekoči ameriški dolarji, logaritemska os)", HEIGHT - LABEL_GAP)
     .attr("x", x.range()[1])
-    .attr("y", HEIGHT - LABEL_GAP)
-    .attr("text-anchor", "end")
-    .text("BDP na prebivalca (tekoči ameriški dolarji, logaritemska os)");
+    .attr("text-anchor", "end");
 }

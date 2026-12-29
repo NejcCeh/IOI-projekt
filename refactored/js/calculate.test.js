@@ -193,9 +193,9 @@ test("every athlete counts once, with the age at the first selected Games", () =
   assert.deepEqual([total, women, unknownAge], [4, 1, 1]);
   const filled = groups.filter((group) => group.men + group.women > 0);
   assert.deepEqual(filled, [
-    { start: 0, men: 1, women: 0 },
-    { start: 15, men: 0, women: 1 },
-    { start: 40, men: 1, women: 0 },
+    { start: 0, label: "do 14", men: 1, women: 0 },
+    { start: 15, label: "15–19", men: 0, women: 1 },
+    { start: 40, label: "40 in več", men: 1, women: 0 },
   ]);
 });
 

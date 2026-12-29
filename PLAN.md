@@ -112,7 +112,7 @@ GDP often starts later than 1960: Hungary 1968, Bulgaria 1980, Romania 1987, Rus
   | 1998 Winter | 8-9-5 | 10-10-5 |
 
   Fix: `missing_results.csv` holds all 15 of his races, copied from [Olympedia](https://www.olympedia.org/athletes/85378). His career total is then 8-4-0. The three relay medals do not change Norway's totals, because a team medal counts once. We found him because gold medals were missing; other missing athletes without medals would not be noticed.
-- **Names have lost their special letters.** The file has no non-ASCII character at all: "Iztok Čop" is "Iztok op", "Janica Kostelić" is "Janica Kosteli". This cannot be repaired automatically. Fixed by hand in `name_fixes.csv`, each with a source: all 20 damaged names of Slovenian medalists, plus Bjørndalen and Bjørgen. State the rest as a limitation. Two spellings differ between sources: we use Sara Isaković (Slovenian Wikipedia; Olympedia writes Isakovič) and Sadik Mujkič (Olympedia and Slovenian Wikipedia; English Wikipedia writes Mujkić).
+- **Names have lost their special letters.** The file has no non-ASCII character at all: "Iztok Čop" is "Iztok op", "Janica Kostelić" is "Janica Kosteli". This cannot be repaired automatically. Fixed by hand in `name_fixes.csv`, each with a source: all 20 damaged names of Slovenian medalists, and all damaged names in the overall, summer and winter top 10 with ties (Bjørndalen, Bjørgen, Aamodt, Groß, Wüst), plus Alsgaard and Grøttumsbraaten. State the rest as a limitation. Two spellings differ between sources: we use Sara Isaković (Slovenian Wikipedia; Olympedia writes Isakovič) and Sadik Mujkič (Olympedia and Slovenian Wikipedia; English Wikipedia writes Mujkić).
 - **Clicking a country does not mark it in the scatter plot.** The code prepares `highlightPoints` but never calls it on selection. Colors appear only after moving the mouse over a point.
 - **The scatter plot legend shows "above/below trend"**, but nothing draws these.
 
@@ -165,8 +165,8 @@ Six charts, instead of 12 now.
 **Chart behaviour**
 - Clicking a sixth country changes nothing and shows a short message, in both modes.
 - Ranking: if countries or athletes are tied at the cut-off, a note says how many more have as many medals. Equal totals share a rank; the one with more golds is listed first.
-- Ranking of continents: the continents of selected countries are bold. Special teams without a continent are left out. Ranking of athletes: a color shows for which selected country they competed.
-- Demographics: one card over the full width. It keeps the medal control (decision 4); a note says that it has no effect there.
+- Ranking of continents: special teams without a continent are left out. Selected countries change nothing there. Ranking of athletes: a color shows for which selected country they competed.
+- Demographics: one card over the full width. It has no medal control, because it shows everyone who took part.
 - Time chart: summer and winter are separate lines (solid and dashed) and are never joined. The x axis is a real scale of years.
 - Heatmap: one card over the full width. Summer Games come first, then winter Games; each cell shows its number of medals. Sports without medals in the selection are hidden and counted below. Blank means that the sport was not held or the country was not there.
 - Heatmap: the year above a column and the name of a sport are clicked, not the cells, because a cell belongs to both.
@@ -255,20 +255,19 @@ refactored/
     test_output.py      checks from section 8                          ~90
   js/
     main.js             table of contents: loads data, creates charts  ~20
-    load.js             loads each data file once                      ~20
-    status.js           loading and error message                      ~15
-    card.js             joins a chart with its controls and subtitle   ~25
-    selection.js        shared state, linked/unlinked                  ~70
-    calculate.js        ALL calculations in the browser               ~390
+    load.js             loads the files once, loading and error message ~35
+    card.js             joins a chart with its controls and subtitle   ~50
+    selection.js        shared state, linked/unlinked                  ~120
+    calculate.js        ALL calculations in the browser               ~340
     calculate.test.js   tests for them, run with Node                  ~210
-    controls.js         one control strip, used by every chart         ~90
+    controls.js         one control strip, used by every chart         ~110
     colorscale.js       colors and legend for map and heatmap          ~35
-    helpers.js          axes, tooltip, colors, number format, empty    ~140
+    helpers.js          axes, tooltip, colors, number format, empty    ~170
     charts/map.js ranking.js timeline.js scatter.js
-           heatmap.js demographics.js                          140-260 each
+           heatmap.js demographics.js                          110-250 each
 ```
 
-After step 5: about 3250 lines in total, tests included (measured). Our first estimate was 1,550-1,700. The old `app.js`, `prepare_data.py`, `index.html` and `styles.css` have 2,092, in denser code.
+After step 5 and the clean-up: about 3150 lines in total, tests included (measured). Our first estimate was 1,550-1,700. The old `app.js`, `prepare_data.py`, `index.html` and `styles.css` have 2,092, in denser code.
 
 **How it works, in four sentences**
 1. `selection.js` holds the selection: `{countries, sport, fromYear, toYear, season, medal}`.
@@ -290,7 +289,7 @@ Python uses pandas, as now. Start with `python -m http.server`; ES modules do no
 
 `?mode=linked` (default) and `?mode=unlinked`.
 
-- **Same in both:** six charts, data, layout, colors, tooltips and controls. Every chart has the same small control strip (country, sport, period, season, medal type). If a control has no effect on a chart, a note says so.
+- **Same in both:** six charts, data, layout, colors, tooltips and controls. Every chart has the same small control strip (country, sport, period, season, medal type). Only demographics has no medal control, in both modes, because it shows everyone who took part.
 - **The only difference:** linked mode has one selection shared by all charts. Unlinked mode has one selection per chart, so a click or a control changes only that chart.
 
 In code this is one decision in `selection.js`: update all charts or one. Every task can be solved in both modes; in unlinked mode the user must repeat the selection.
@@ -299,7 +298,7 @@ We decided against one global filter bar. It would be tidier, but in unlinked mo
 
 ### 7.2 Tasks
 
-Four tasks, each in two versions. In every task the answer from one chart is the selection for the next one. Answers were calculated from `refactored/data/data.json`; the runner-up shows that there is no tie. They must be checked again in the finished app.
+Four tasks, each in two versions. In every task the answer from one chart is the selection for the next one. Answers were calculated from `refactored/data/data.json`; the runner-up shows that there is no tie. All 8 versions were solved again in the finished page, in both modes, with the same answers.
 
 **Task 1: ranking -> time chart -> demographics**
 "Which country won the second most medals in this sport, Summer 2000-2016? At which of these Games did it win the most medals in this sport? What share of its athletes in this sport at those Games were women?"
@@ -333,12 +332,12 @@ Four tasks, each in two versions. In every task the answer from one chart is the
 | A: canoeing, 2012 | Hungary (0.60; next Slovakia 0.37) | 2000 (7; next 6) | 15 |
 | B: wrestling, 2008 | Georgia (1.04; next Armenia 0.65) | 2012 (6; next 4) | 13 |
 
-**Actions needed.** One action is one changed control or one click on a chart. Choosing a Games in the control strip takes 3 actions (from, to, season); clicking a heatmap column takes 1. Both versions of a task need the same number. These are planned numbers; we count them again in the finished app.
+**Actions needed.** One action is one changed control or one click on a chart. Choosing a Games in the control strip takes 3 actions (from, to, season); clicking a heatmap column takes 1. These numbers were counted in the finished page, starting after a reset. "Do leta" is already 2016, so a period that ends in 2016 saves one action.
 
 | Task | Linked | Unlinked |
 |---|---|---|
-| 1 | **6**: sport, season, from, to; click country; click Games | **11**: ranking 4; time chart 2 (country, sport); demographics 5 |
-| 2 | **3**: click Games; click country; click sport | **9**: scatter plot 3; heatmap 1; demographics 5 |
+| 1 | **5**: sport, season, from; click country; click Games | **10**: ranking 3; time chart 2 (country, sport); demographics 5 |
+| 2 | **3**: click Games; click country; click sport | **A 9**: scatter plot 3; heatmap 1; demographics 5. **B 7**: 2016 saves one action in two charts |
 | 3 | **3**: country; click Games; click sport | **6**: time chart 1; heatmap 1; ranking 4 |
 | 4 | **5**: sport; click Games; per million; click country; click second Games | **12**: scatter plot 5; time chart 2; demographics 5 |
 
@@ -399,5 +398,5 @@ Not planned: small-country circles on the map, clicking a continent, GDP relativ
 1. Historical states stay separate, as they competed.
 2. The 1906 Games and Art Competitions are left out.
 3. Sports only, no single events.
-4. The same control strip on every chart, in both modes.
+4. The same control strip on every chart, in both modes. Later exception: demographics has no medal control.
 5. Participants and sessions are not planned here. Linked mode, unlinked mode and the tasks are built.

@@ -10,20 +10,15 @@ const HEIGHT_SHARE = 0.52;
 const HATCH_ID = "hatch";
 const HATCH_SIZE = 6;
 
-export function createMap(card, { data, world }, { colorOf, getSelection, toggleCountry }) {
-  const plot = card.querySelector(".plot");
-  const note = card.querySelector(".note");
-  const measureSelect = card.querySelector(".measure");
+export function createMap(parts, { data, world }, { colorOf, toggleCountry }) {
+  const { card, plot, note, measureSelect } = parts;
   const countryByCode = indexByCode(data.countries);
-  // This switch belongs to the map only, so it never spreads to other charts.
-  measureSelect.addEventListener("change", () => draw(getSelection()));
 
   function draw(selection) {
     const summaries = summarizeCountries(data, selection);
     const measure = MEDAL_MEASURES[measureSelect.value];
     const shapes = joinShapes(summaries, measure);
     const color = createColorScale(shapes.map((shape) => shape.value));
-    hideTooltip();
     updateLegend(card, color);
     note.textContent = describeMissing(summaries, shapes);
     if (summaries.length === 0) {

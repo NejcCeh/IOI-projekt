@@ -1,4 +1,6 @@
-// Loads every data file exactly once.
+// Loads every data file exactly once and shows whether that worked.
+
+const status = document.getElementById("status");
 
 async function loadJson(path) {
   try {
@@ -19,4 +21,15 @@ export async function loadFiles() {
     loadJson("data/world.json"),
   ]);
   return { data, world };
+}
+
+export function showPage() {
+  status.hidden = true;
+  document.getElementById("charts").hidden = false;
+}
+
+export function showLoadError(error) {
+  console.error(error);
+  status.hidden = false;
+  status.textContent = `Strani ni mogoče prikazati. ${error.message}`;
 }

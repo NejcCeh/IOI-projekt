@@ -5,9 +5,8 @@ import { createMap } from "./charts/map.js";
 import { createRanking } from "./charts/ranking.js";
 import { createScatter } from "./charts/scatter.js";
 import { createTimeline } from "./charts/timeline.js";
-import { loadFiles } from "./load.js";
+import { loadFiles, showLoadError, showPage } from "./load.js";
 import { createStore, isLinkedMode } from "./selection.js";
-import { showLoadError, showPage } from "./status.js";
 
 async function start() {
   const files = await loadFiles();

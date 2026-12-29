@@ -2,11 +2,23 @@
 import { FIRST_YEAR, LAST_YEAR } from "./selection.js";
 
 const ONE_MILLION = 1_000_000;
-// The youngest age of every group. The last group has no upper limit.
-const AGE_GROUP_STARTS = [0, 15, 20, 25, 30, 35, 40];
+// The label of every age group and its youngest age.
+const AGE_GROUPS = [
+  { start: 0, label: "do 14" },
+  { start: 15, label: "15–19" },
+  { start: 20, label: "20–24" },
+  { start: 25, label: "25–29" },
+  { start: 30, label: "30–34" },
+  { start: 35, label: "35–39" },
+  { start: 40, label: "40 in več" },
+];
 
 export function sum(numbers) {
   return numbers.reduce((total, number) => total + number, 0);
+}
+
+function average(numbers) {
+  return numbers.length === 0 ? null : sum(numbers) / numbers.length;
 }
 
 export function isGamesSelected(games, selection) {
@@ -68,87 +80,62 @@ function countMedals(table, rows, readKey) {
   return counts;
 }
 
-function countMedalsByCountry(data, selection) {
-  return countMedals(data.medals, selectMedalRows(data, data.medals, selection), countryKey);
+// One record for every country at every selected Games it took part in. Countries
+// that only took part are included, because "economy" has a row for them too.
+function listParticipations(data, selection) {
+  const { economy, medals } = data;
+  const medalCounts = countMedals(medals, selectMedalRows(data, medals, selection), countryKey);
+  return selectRows(data, economy, selection).map((row) => {
+    const key = countryKey(economy, row);
+    const population = economy.population[row];
+    return {
+      key,
+      country: economy.country[row],
+      gamesIndex: economy.games[row],
+      medals: medalCounts.get(key) ?? [0, 0, 0],
+      population,
+      gdpPerCapita: gdpPerCapita(economy.gdp[row], population),
+    };
+  });
 }
 
-// The different athletes of every country at every Games. A set holds each athlete
-// once, even with several sports. heldGames are the Games with the selected sport.
-function collectAthletes(data, selection) {
-  const { participants } = data;
-  const athletes = new Map();
-  const heldGames = new Set();
-  for (const row of selectRows(data, participants, selection)) {
-    if (isSportSelected(participants, row, selection)) {
-      const key = countryKey(participants, row);
-      const group = athletes.get(key) ?? new Set();
-      group.add(participants.athlete[row]);
-      athletes.set(key, group);
-      heldGames.add(participants.games[row]);
-    }
-  }
-  return { athletes, heldGames };
-}
-
-// One summary for every country that took part. The table "economy" has one row
-// for every Games of every country, so it also tells us who took part.
-export function summarizeCountries(data, selection) {
-  const { economy } = data;
-  const medalCounts = countMedalsByCountry(data, selection);
-  const summaries = new Map();
-  for (const row of selectRows(data, economy, selection)) {
-    const country = economy.country[row];
-    const summary = summaries.get(country) ?? createSummary(country);
-    const medals = medalCounts.get(countryKey(economy, row)) ?? [0, 0, 0];
-    addGames(summary, medals, economy.population[row]);
-    summaries.set(country, summary);
-  }
-  return [...summaries.values()].map(finishSummary);
-}
-
-function createSummary(country) {
-  return {
-    country,
-    medals: [0, 0, 0],
-    gamesCount: 0,
-    // Only Games with a population value count for medals per million.
-    gamesWithPopulation: 0,
-    medalsWithPopulation: 0,
-    populationSum: 0,
-  };
-}
-
-function addMedals(first, second) {
-  return first.map((count, type) => count + second[type]);
-}
-
-function addGames(summary, medals, population) {
-  summary.gamesCount += 1;
-  summary.medals = addMedals(summary.medals, medals);
-  if (population !== null) {
-    summary.gamesWithPopulation += 1;
-    summary.medalsWithPopulation += sum(medals);
-    summary.populationSum += population;
-  }
-}
-
-function finishSummary(summary) {
-  return {
-    country: summary.country,
-    medals: summary.medals,
-    total: sum(summary.medals),
-    medalsPerMillion: medalsPerMillion(summary),
-    gamesCount: summary.gamesCount,
-    gamesWithPopulation: summary.gamesWithPopulation,
-  };
-}
-
-function medalsPerMillion(summary) {
-  if (summary.gamesWithPopulation === 0) {
+function gdpPerCapita(gdp, population) {
+  if (gdp === null || population === null) {
     return null;
   }
-  const averagePopulation = summary.populationSum / summary.gamesWithPopulation;
-  return (summary.medalsWithPopulation / averagePopulation) * ONE_MILLION;
+  return gdp / population;
+}
+
+// Works for all entries with "medals": participations and whole countries.
+function addUpMedals(entries) {
+  return [0, 1, 2].map((type) => sum(entries.map((entry) => entry.medals[type])));
+}
+
+// Medals and average population come from the same Games: those with a population.
+function medalsPerMillion(participations) {
+  const known = participations.filter((entry) => entry.population !== null);
+  if (known.length === 0) {
+    return null;
+  }
+  const averagePopulation = average(known.map((entry) => entry.population));
+  return (sum(addUpMedals(known)) / averagePopulation) * ONE_MILLION;
+}
+
+// One summary for every country that took part. Map.groupBy puts all records with the
+// same key into one list; it needs a browser from 2024 or newer.
+export function summarizeCountries(data, selection) {
+  const groups = Map.groupBy(listParticipations(data, selection), (entry) => entry.country);
+  return [...groups].map(([country, participations]) => {
+    const medals = addUpMedals(participations);
+    return {
+      country,
+      medals,
+      total: sum(medals),
+      medalsPerMillion: medalsPerMillion(participations),
+      gamesCount: participations.length,
+      gamesWithPopulation: participations.filter((entry) => entry.population !== null).length,
+    };
+  });
 }
 
 // Most medals first. The same number of medals gives the same rank; the one with
@@ -174,18 +161,14 @@ export function rankCountries(data, selection) {
 }
 
 export function rankContinents(data, selection) {
-  const medalsByContinent = new Map();
-  for (const { country, medals } of summarizeCountries(data, selection)) {
-    const { continent } = data.countries[country];
-    // Special teams, such as the refugees, belong to no continent.
-    if (continent !== null) {
-      const before = medalsByContinent.get(continent) ?? [0, 0, 0];
-      medalsByContinent.set(continent, addMedals(before, medals));
-    }
-  }
-  const entries = [...medalsByContinent].map(([continent, medals]) => ({
-    continent, medals, total: sum(medals),
-  }));
+  const continentOf = (summary) => data.countries[summary.country].continent;
+  // Special teams, such as the refugees, belong to no continent.
+  const summaries = summarizeCountries(data, selection)
+    .filter((summary) => continentOf(summary) !== null);
+  const entries = [...Map.groupBy(summaries, continentOf)].map(([continent, countries]) => {
+    const medals = addUpMedals(countries);
+    return { continent, medals, total: sum(medals) };
+  });
   return rankByMedals(entries);
 }
 
@@ -195,18 +178,15 @@ export function rankAthletes(data, selection) {
   const { athleteMedals } = data;
   const rows = selectMedalRows(data, athleteMedals, selection)
     .filter((row) => isCountrySelected(athleteMedals, row, selection));
-  const medalCounts = countMedals(athleteMedals, rows, (table, row) => table.athlete[row]);
-  // A few athletes won medals for more than one country.
-  const countries = new Map();
-  for (const row of rows) {
-    const athlete = athleteMedals.athlete[row];
-    const group = countries.get(athlete) ?? new Set();
-    group.add(athleteMedals.country[row]);
-    countries.set(athlete, group);
-  }
-  const entries = [...medalCounts].map(([athlete, medals]) => ({
-    athlete, countries: [...countries.get(athlete)], medals, total: sum(medals),
-  }));
+  const athleteOf = (table, row) => table.athlete[row];
+  const medalCounts = countMedals(athleteMedals, rows, athleteOf);
+  const rowsByAthlete = Map.groupBy(rows, (row) => athleteMedals.athlete[row]);
+  const entries = [...rowsByAthlete].map(([athlete, athleteRows]) => {
+    const medals = medalCounts.get(athlete);
+    // A few athletes won medals for more than one country.
+    const countries = new Set(athleteRows.map((row) => athleteMedals.country[row]));
+    return { athlete, countries: [...countries], medals, total: sum(medals) };
+  });
   return rankByMedals(entries);
 }
 
@@ -226,86 +206,64 @@ export function buildTimeline(data, selection) {
 
 // One point for every country at every Games it took part in.
 function createPoints(data, selection) {
-  const { economy } = data;
-  const medalCounts = countMedalsByCountry(data, selection);
-  const { athletes, heldGames } = collectAthletes(data, selection);
-  const points = [];
-  for (const row of selectRows(data, economy, selection)) {
-    const gamesIndex = economy.games[row];
-    // If the sport was not held, there is no point. That is different from 0.
-    if (heldGames.has(gamesIndex)) {
-      const country = economy.country[row];
-      const key = countryKey(economy, row);
-      const summary = createSummary(country);
-      addGames(summary, medalCounts.get(key) ?? [0, 0, 0], economy.population[row]);
-      points.push({
-        ...finishSummary(summary),
-        gamesIndex,
-        athletes: athletes.get(key)?.size ?? 0,
-        gdpPerCapita: gdpPerCapita(economy, row),
-      });
-    }
-  }
-  return points;
+  const { participants } = data;
+  const rows = selectRows(data, participants, selection)
+    .filter((row) => isSportSelected(participants, row, selection));
+  const athleteCounts = countAthletes(participants, rows);
+  // If the sport was not held, there is no point. That is different from 0.
+  const heldGames = new Set(rows.map((row) => participants.games[row]));
+  return listParticipations(data, selection)
+    .filter((entry) => heldGames.has(entry.gamesIndex))
+    .map((entry) => ({
+      country: entry.country,
+      gamesIndex: entry.gamesIndex,
+      total: sum(entry.medals),
+      medalsPerMillion: medalsPerMillion([entry]),
+      athletes: athleteCounts.get(entry.key) ?? 0,
+      gdpPerCapita: entry.gdpPerCapita,
+    }));
 }
 
-function gdpPerCapita(economy, row) {
-  const gdp = economy.gdp[row];
-  const population = economy.population[row];
-  if (gdp === null || population === null) {
-    return null;
+// The different athletes of every country at every Games. A set holds each athlete
+// once, even with several sports.
+function countAthletes(participants, rows) {
+  const counts = new Map();
+  const groups = Map.groupBy(rows, (row) => countryKey(participants, row));
+  for (const [key, groupRows] of groups) {
+    const athletes = new Set(groupRows.map((row) => participants.athlete[row]));
+    counts.set(key, athletes.size);
   }
-  return gdp / population;
+  return counts;
 }
 
 // All countries together. An athlete competes for one country at one Games, so
 // adding up does not count anyone twice. Values per person need a single country.
 function addUpPoints(points) {
-  const sums = new Map();
-  for (const point of points) {
-    const total = sums.get(point.gamesIndex) ?? {
-      gamesIndex: point.gamesIndex,
-      total: 0,
-      athletes: 0,
-      medalsPerMillion: null,
-      gdpPerCapita: null,
-    };
-    total.total += point.total;
-    total.athletes += point.athletes;
-    sums.set(point.gamesIndex, total);
-  }
-  return [...sums.values()];
+  const groups = Map.groupBy(points, (point) => point.gamesIndex);
+  return [...groups].map(([gamesIndex, group]) => ({
+    gamesIndex,
+    total: sum(group.map((point) => point.total)),
+    athletes: sum(group.map((point) => point.athletes)),
+    medalsPerMillion: null,
+    gdpPerCapita: null,
+  }));
 }
 
 // The scatter plot: one point per country. Medals, population and GDP all come from
 // the same Games, namely those where the GDP per capita of the country is known.
 export function compareWithGdp(data, selection) {
-  const { economy } = data;
-  const medalCounts = countMedalsByCountry(data, selection);
-  const groups = new Map();
-  for (const row of selectRows(data, economy, selection)) {
-    const country = economy.country[row];
-    const group = groups.get(country)
-      ?? { summary: createSummary(country), gdpValues: [], gamesCount: 0 };
-    group.gamesCount += 1;
-    const gdp = gdpPerCapita(economy, row);
-    if (gdp !== null) {
-      const medals = medalCounts.get(countryKey(economy, row)) ?? [0, 0, 0];
-      addGames(group.summary, medals, economy.population[row]);
-      group.gdpValues.push(gdp);
-    }
-    groups.set(country, group);
-  }
-  return [...groups.values()].map(({ summary, gdpValues, gamesCount }) => ({
-    ...finishSummary(summary),
-    gamesCount,
-    gamesWithGdp: gdpValues.length,
-    gdpPerCapita: average(gdpValues),
-  }));
-}
-
-function average(numbers) {
-  return numbers.length === 0 ? null : sum(numbers) / numbers.length;
+  const groups = Map.groupBy(listParticipations(data, selection), (entry) => entry.country);
+  return [...groups].map(([country, participations]) => {
+    const known = participations.filter((entry) => entry.gdpPerCapita !== null);
+    return {
+      country,
+      total: sum(addUpMedals(known)),
+      medalsPerMillion: medalsPerMillion(known),
+      gdpPerCapita: average(known.map((entry) => entry.gdpPerCapita)),
+      gamesCount: participations.length,
+      gamesWithGdp: known.length,
+    };
+  });
 }
 
 // The heatmap: one row per sport with one cell per Games, the strongest sport first.
@@ -337,20 +295,18 @@ export function buildHeatmap(data, selection) {
 }
 
 function groupBySport(cells) {
-  const rows = new Map();
-  for (const cell of cells) {
-    const row = rows.get(cell.sport) ?? { sport: cell.sport, total: 0, cells: [] };
-    row.total += cell.total;
-    row.cells.push(cell);
-    rows.set(cell.sport, row);
-  }
-  return [...rows.values()].sort((first, second) => second.total - first.total);
+  const rows = [...Map.groupBy(cells, (cell) => cell.sport)].map(([sport, sportCells]) => ({
+    sport,
+    total: sum(sportCells.map((cell) => cell.total)),
+    cells: sportCells,
+  }));
+  return rows.sort((first, second) => second.total - first.total);
 }
 
 // Who took part: every athlete once, with the age at their first selected Games.
 export function buildDemographics(data, selection) {
   const { participants } = data;
-  const groups = AGE_GROUP_STARTS.map((start) => ({ start, men: 0, women: 0 }));
+  const groups = AGE_GROUPS.map((group) => ({ ...group, men: 0, women: 0 }));
   const result = { groups, total: 0, women: 0, unknownAge: 0 };
   for (const row of findFirstRows(data, selection)) {
     const isWoman = participants.female[row] === 1;

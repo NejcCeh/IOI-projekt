@@ -1,11 +1,12 @@
-// The control strip. Every chart gets the same one, in both modes.
+// The control strip. Every chart gets the same one, in both modes. Only demographics
+// has no medal control.
 import { MEDAL_NAMES, SEASON_NAMES } from "./helpers.js";
 import { EMPTY_SELECTION, MAX_COUNTRIES } from "./selection.js";
 
 // A <select> can only hold text, so "no filter" is an empty text.
 const ALL = "";
 
-export function createControls(strip, data, actions) {
+export function createControls(strip, data, actions, usesMedalType) {
   const { getSelection, select } = actions;
   const years = [...new Set(data.games.map((games) => games.year))];
   const yearOptions = years.map((year) => ({ value: year, text: year }));
@@ -16,6 +17,10 @@ export function createControls(strip, data, actions) {
   const toYear = addSelect(strip, "Do leta", yearOptions);
   const season = addSelect(strip, "Sezona", listSeasons());
   const medal = addSelect(strip, "Medalje", listMedals());
+  // The select stays in memory, so the code below needs no special case.
+  if (!usesMedalType) {
+    medal.parentElement.remove();
+  }
   const reset = addButton(strip, "Ponastavi", "reset");
   const chips = document.createElement("div");
   chips.className = "chips";

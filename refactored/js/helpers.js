@@ -29,9 +29,6 @@ export const MEDAL_MEASURES = {
   },
 };
 
-// Charts of athletes keep the medal control, but it has no effect on them.
-export const MEDAL_TYPE_NOTE = "Vrsta medalje ne vpliva na število športnikov.";
-
 export function listShownSeasons({ season }) {
   return season === null ? Object.keys(SEASON_NAMES) : [season];
 }
@@ -48,15 +45,17 @@ function describePeriod({ fromYear, toYear }) {
 }
 
 // The subtitle of a chart, for example "Francija · Judo · 2000–2016 · …".
-export function describeSelection(data, selection) {
+export function describeSelection(data, selection, usesMedalType) {
   const { countries, sport, season, medal } = selection;
   const parts = [
     countries.length === 0 ? "vse države" : countryNames(data, countries),
     sport === null ? "vsi športi" : data.sports[sport].name,
     describePeriod(selection),
     season === null ? "poletne in zimske igre" : `${SEASON_NAMES[season]} igre`,
-    medal === null ? "vse medalje" : `${MEDAL_NAMES[medal]} medalje`,
   ];
+  if (usesMedalType) {
+    parts.push(medal === null ? "vse medalje" : `${MEDAL_NAMES[medal]} medalje`);
+  }
   return parts.join(" · ");
 }
 
@@ -77,17 +76,31 @@ export function chartWidth(container, minWidth = MIN_CHART_WIDTH) {
   return Math.max(container.clientWidth, minWidth);
 }
 
+// The tooltip belongs to the old drawing, so it disappears with it.
+function clearPlot(container) {
+  container.replaceChildren();
+  hideTooltip();
+}
+
 // Empties the container and returns a new drawing as wide as the container.
 // It is not scaled, so text keeps its real size.
 export function startDrawing(container, height, minWidth = MIN_CHART_WIDTH) {
-  container.replaceChildren();
+  clearPlot(container);
   const width = chartWidth(container, minWidth);
   const svg = d3.select(container).append("svg");
   svg.attr("width", width).attr("height", height);
   return { svg, width };
 }
 
-export const VALUE_TICK_COUNT = 4;
+const VALUE_TICK_COUNT = 4;
+
+// From 0 at the bottom to a round number at the top.
+export function createValueScale(highest, bottom, top) {
+  return d3.scaleLinear()
+    .domain([0, highest || 1])
+    .nice(VALUE_TICK_COUNT)
+    .range([bottom, top]);
+}
 
 // Numbers on the left with horizontal grid lines.
 export function addValueAxis(svg, x, y, measure) {
@@ -107,11 +120,23 @@ export function addValueAxis(svg, x, y, measure) {
     .call(axis);
 }
 
+export function addBottomAxis(svg, axis, top) {
+  svg.append("g")
+    .attr("class", "axis")
+    .attr("transform", `translate(0, ${top})`)
+    .call(axis);
+}
+
+export function addTitle(svg, text, y) {
+  return svg.append("text").attr("class", "panel-title").attr("y", y).text(text);
+}
+
 export function showNoData(container) {
   const message = document.createElement("p");
   message.className = "no-data-message";
   message.textContent = "Za ta izbor ni podatkov.";
-  container.replaceChildren(message);
+  clearPlot(container);
+  container.append(message);
 }
 
 const TOOLTIP_DISTANCE = 14;

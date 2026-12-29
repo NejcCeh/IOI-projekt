@@ -20,16 +20,14 @@ const YEAR_ANGLE = -45;
 // On colors darker than this (0 black, 100 white), white text is easier to read.
 const DARK_LIGHTNESS = 54;
 
-export function createHeatmap(card, { data }, { getSelection, select }) {
-  const plot = card.querySelector(".plot");
-  const note = card.querySelector(".note");
+export function createHeatmap(parts, { data }, { getSelection, select }) {
+  const { card, plot, note } = parts;
 
   function draw(selection) {
     const allRows = buildHeatmap(data, selection);
     const rows = allRows.filter((row) => row.total > 0 || row.sport === selection.sport);
     const cells = rows.flatMap((row) => row.cells);
     const color = createColorScale(cells.map((cell) => cell.total));
-    hideTooltip();
     updateLegend(card, color);
     note.textContent = describeHidden(allRows.length - rows.length);
     if (rows.length === 0) {
@@ -48,7 +46,7 @@ export function createHeatmap(card, { data }, { getSelection, select }) {
       .domain(rows.map((row) => row.sport))
       .range([HEADER_HEIGHT, height])
       .padding(CELL_PADDING);
-    addSeasonLabels(svg, columns, x, height);
+    addSeasonLabels(svg, columns, x, selection);
     addYearLabels(svg, columns, x, selection);
     addSportLabels(svg, rows, y, selection);
     addCells(svg, cells, x, y, color, selection);
@@ -68,25 +66,24 @@ export function createHeatmap(card, { data }, { getSelection, select }) {
   }
 
   // A season name above its first column, and a line where the season begins.
-  function addSeasonLabels(svg, columns, x, height) {
-    const seasonOf = (gamesIndex) => data.games[gamesIndex].season;
-    const firstColumns = columns.filter((gamesIndex, position) => (
-      position === 0 || seasonOf(gamesIndex) !== seasonOf(columns[position - 1])
-    ));
+  function addSeasonLabels(svg, columns, x, selection) {
+    const firstColumn = (season) => (
+      columns.find((gamesIndex) => data.games[gamesIndex].season === season)
+    );
     const groups = svg.selectAll("g.season")
-      .data(firstColumns)
+      .data(listShownSeasons(selection))
       .join("g")
       .attr("class", "season")
-      .attr("transform", (gamesIndex) => `translate(${x(gamesIndex)}, 0)`);
+      .attr("transform", (season) => `translate(${x(firstColumn(season))}, 0)`);
     groups.append("line")
       .attr("class", "season-line")
       .attr("y1", HEADER_HEIGHT)
-      .attr("y2", height);
+      .attr("y2", svg.attr("height"));
     groups.append("text")
       .attr("class", "panel-title")
       .attr("x", GAP)
       .attr("y", SEASON_LABEL_Y)
-      .text((gamesIndex) => `${SEASON_NAMES[seasonOf(gamesIndex)]} igre`);
+      .text((season) => `${SEASON_NAMES[season]} igre`);
   }
 
   function addYearLabels(svg, columns, x, selection) {

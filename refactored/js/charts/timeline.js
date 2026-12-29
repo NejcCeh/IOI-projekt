@@ -1,9 +1,9 @@
 // Time chart: how do success and wealth develop? Two panels share one time axis.
 import { buildTimeline } from "../calculate.js";
 import {
-  MEDAL_MEASURES, MEDAL_TYPE_NOTE, SEASON_NAMES, VALUE_TICK_COUNT, addValueAxis,
-  countryNames, formatNumber, hideTooltip, listShownSeasons, showNoData, showTooltip,
-  startDrawing,
+  MEDAL_MEASURES, SEASON_NAMES, addBottomAxis, addTitle, addValueAxis,
+  countryNames, createValueScale, formatNumber, hideTooltip, listShownSeasons, showNoData,
+  showTooltip, startDrawing,
 } from "../helpers.js";
 import { FIRST_YEAR, LAST_YEAR } from "../selection.js";
 
@@ -35,22 +35,18 @@ const GDP_MEASURE = {
   format: formatNumber,
 };
 
-export function createTimeline(card, { data }, { colorOf, getSelection, select }) {
-  const plot = card.querySelector(".plot");
-  const note = card.querySelector(".note");
-  const measureSelect = card.querySelector(".measure");
-  // Like on the map, this switch never spreads to other charts.
-  measureSelect.addEventListener("change", () => draw(getSelection()));
+export function createTimeline(parts, { data }, { colorOf, getSelection, select }) {
+  const { plot, note, measureSelect } = parts;
 
   function draw(selection) {
     const measure = MEASURES[measureSelect.value];
-    const lines = createLines(buildTimeline(data, selection), selection);
-    hideTooltip();
-    note.textContent = describeLimits(selection, lines);
-    if (lines.every((line) => line.points.every((point) => point === null))) {
+    const series = buildTimeline(data, selection);
+    note.textContent = describeLimits(selection, series);
+    if (series.every(({ points }) => points.length === 0)) {
       showNoData(plot);
       return;
     }
+    const lines = createLines(series, selection);
     const { svg, width } = startDrawing(plot, CHART_BOTTOM + AXIS_HEIGHT);
     const x = d3.scaleLinear()
       .domain([FIRST_YEAR - YEAR_MARGIN, LAST_YEAR + YEAR_MARGIN])
@@ -129,14 +125,14 @@ export function createTimeline(card, { data }, { colorOf, getSelection, select }
       .filter((year) => year >= start && year <= end);
   }
 
-  function describeLimits(selection, lines) {
+  function describeLimits(selection, series) {
     const messages = [];
     if (measureSelect.value === "athletes" && selection.medal !== null) {
-      messages.push(MEDAL_TYPE_NOTE);
+      messages.push("Vrsta medalje ne vpliva na število športnikov.");
     }
-    const withoutGdp = selection.countries.filter(
-      (country) => lines.filter((line) => line.country === country).every(hasNoGdp),
-    );
+    const withoutGdp = series
+      .filter(({ country, points }) => country !== null && points.every(hasNoGdp))
+      .map(({ country }) => country);
     if (withoutGdp.length > 0) {
       messages.push(`Ni podatkov o BDP: ${countryNames(data, withoutGdp)}.`);
     }
@@ -146,8 +142,8 @@ export function createTimeline(card, { data }, { colorOf, getSelection, select }
   return { draw };
 }
 
-function hasNoGdp(line) {
-  return readValues(line, GDP_MEASURE).every((value) => value === null);
+function hasNoGdp(point) {
+  return point.gdpPerCapita === null;
 }
 
 function readValues(line, measure) {
@@ -156,26 +152,17 @@ function readValues(line, measure) {
 
 function addYearAxis(svg, x) {
   const axis = d3.axisBottom(x).tickValues(YEAR_TICKS).tickFormat(d3.format("d"));
-  svg.append("g")
-    .attr("class", "axis")
-    .attr("transform", `translate(0, ${CHART_BOTTOM})`)
-    .call(axis);
+  addBottomAxis(svg, axis, CHART_BOTTOM);
 }
 
 function drawPanel(svg, { top, height }, measure, lines, x) {
-  svg.append("text")
-    .attr("class", "panel-title")
-    .attr("y", top - TITLE_OFFSET)
-    .text(measure.title);
+  addTitle(svg, measure.title, top - TITLE_OFFSET);
   const highest = d3.max(lines.flatMap((line) => readValues(line, measure)));
   if (highest === undefined) {
     addPanelMessage(svg, top + height / 2, lines, x);
     return;
   }
-  const y = d3.scaleLinear()
-    .domain([0, highest || 1])
-    .nice(VALUE_TICK_COUNT)
-    .range([top + height, top]);
+  const y = createValueScale(highest, top + height, top);
   addValueAxis(svg, x, y, measure);
   for (const line of lines) {
     drawLine(svg, line, measure, x, y);
