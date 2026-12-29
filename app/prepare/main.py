@@ -1,4 +1,4 @@
-"""Creates the two files the page needs. Run: python refactored/prepare/main.py"""
+"""Creates the two files the page needs. Run: python app/prepare/main.py"""
 from load import load_results
 from tables import build_data
 from world_map import build_world

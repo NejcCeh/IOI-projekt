@@ -1,4 +1,4 @@
-"""Checks data.js and world.js. Run: python -m pytest refactored/prepare"""
+"""Checks data.js and world.js. Run: python -m pytest app/prepare"""
 import json
 
 import pandas as pd

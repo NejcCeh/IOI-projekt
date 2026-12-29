@@ -1,151 +1,106 @@
-# Olimpijske igre skozi podatke
+# Olympic Games in data, 1896-2016
 
-Interaktivna vizualizacija za predmet Interaktivnost in oblikovanje
-informacij. Projekt preučuje, kako so olimpijski dosežki držav povezani z
-gospodarsko razvitostjo, velikostjo prebivalstva in velikostjo delegacije.
-Vizualizacije uporabljajo podatke o nastopih med letoma 1896 in 2016.
+A web page with six charts about Olympic medals, athletes and the wealth of countries. It was made for a university course on data visualization. The page itself is in Slovenian.
 
-## Raziskovalni cilj
+| Chart | Question |
+|---|---|
+| Map | Where are the successful countries? |
+| Ranking | Which countries, continents or athletes won the most medals? |
+| Time chart | How do medals, athletes and GDP per capita change over time? |
+| Scatter plot | Do richer countries win more medals? |
+| Heatmap | In which sports and at which Games did countries win medals? |
+| Demographics | How old are the athletes, and how many are women? |
 
-Glavno vprašanje je:
+## Open the page
 
-> Kako se absolutne in normalizirane olimpijske medalje države povezujejo z
-> nominalnim BDP, BDP na prebivalca in velikostjo države?
+Double-click `app/index.html`. The page needs no server, no installation and no internet connection, only a browser from about 2024 or newer.
 
-Primerjave so opisne. Korelacija ali časovna sočasnost ne dokazujeta vzročnosti.
-Program loči poletne in zimske izdaje, aktualne države in zgodovinske delegacije
-ter ne predstavlja manjkajočih podatkov kot ničel.
+## Use the page
 
-## Projektna struktura
+All charts share one selection. Change it in the bar at the top, or click on a chart:
 
-- `index.html` — struktura akademske vizualizacije in vse krmilne komponente.
-- `styles.css` — odziven, brezgradnijski vizualni sistem.
-- `app.js` — koordiniranost grafov, D3 risanje, filtriranje in interakcije.
-- `prepare_data.py` — reproducibilna priprava podatkov iz izvornih CSV datotek.
-- `test_prepare_data.py` — enote za medaljne, normalizirane in časovne agregacije.
-- `olympics-data.js` — generiran lokalni podatkovni modul za brskalnik.
-- `d3.min.js` — lokalna distributivna kopija D3.js za delo brez omrežja.
-- `countries.geojson` — poenostavljene državne meje Natural Earth 1:110m.
-- `data/` — izvorni podatki, BDP, prebivalstvo in metapodatki.
+- a country on the map, in the ranking or in the scatter plot (up to 5 countries)
+- a year or a sport in the heatmap
+- drag over the time chart to choose a period
 
-## Namestitev in zagon
+The bar always shows the current selection, and "Ponastavi" clears it. The switches inside a chart change only that chart.
 
-Za enostavnejši način razvoja odprite projekt z lokalnim HTTP strežnikom:
+## Prepare the data
 
-```powershell
-python -m http.server 8000
+The page only needs `app/data/data.js` and `app/data/world.js`, and both are already here. Run the preparation only after changing the raw data or one of the tables below. We used Python 3.13 and pandas 3.0. From this folder:
+
+```
+pip install pandas pytest
+python app/prepare/main.py
 ```
 
-Nato odprite `http://localhost:8000/index.html`. Projekt se ne povezuje z
-vnanjimi API-ji med uporabo.
+It reads the raw files in this folder (`data/` and `countries.geojson`) and these hand-made tables in `app/data/`:
 
-Program lahko odprete tudi neposredno preko `index.html`, če brskalnik dovoli
-lokalno nalaganje JavaScript in JSON/GeoJSON datotek.
+| Table | Content |
+|---|---|
+| `noc_table.csv` | Slovenian name, ISO code and continent of every Olympic team |
+| `sports_table.csv` | Slovenian names of sports |
+| `missing_results.csv` | results of Bjørn Dæhlie, who is missing from the Kaggle file |
+| `name_fixes.csv` | repaired athlete names, each with its source |
+| `event_exceptions.csv` | events where the team medal rule needs an exception |
 
-## Ponovna priprava podatkov
+## Run the tests
 
-Python skripta uporablja samo standardno knjižnico:
+From this folder. The second command needs Node.js (we used version 22) and nothing else.
 
-```powershell
-python prepare_data.py
+```
+python -m pytest app/prepare
+node --test app/js/calculate.test.js
 ```
 
-Vhodni podatki morajo ostati v `data/`:
+The first command checks the prepared data, for example against published medal tables. The second checks the calculations in the browser.
 
-- `athlete_events.csv`
-- `noc_regions.csv`
-- `API_NY.GDP.MKTP.CD_DS2_en_csv_v2_59541.csv`
-- `Metadata_Country_API_NY.GDP.MKTP.CD_DS2_en_csv_v2_59541.csv`
-- `API_SP.POP.TOTL_DS2_en_csv_v2_66.csv`
+## Where to find things
 
-Skripta ponovno ustvari `olympics-data.js`. Za preverjanje enot uporabite:
+`PLAN.md` explains the data rules and our decisions. The app is in `app/`:
 
-```powershell
-python -m unittest -v test_prepare_data.py
-```
+- `prepare/`: Python code that makes the two data files
+- `js/app.js`: the global object `App`, through which the files share functions
+- `js/selection.js`: the shared selection
+- `js/calculate.js`: all calculations
+- `js/controls.js`: the filter bar
+- `js/card.js`: joins a chart with its title and its switch
+- `js/charts/`: one file per chart
 
-## Podatkovni viri
+## Data sources
 
-- **Olimpijski nastopi:** `data/athlete_events.csv`, 271.116 vrstic.
-- **NOC–regije:** `data/noc_regions.csv`.
-- **Nominalni BDP:** Svetovna banka, indikator `NY.GDP.MKTP.CD`,
-  datoteka `API_NY.GDP.MKTP.CD_DS2_en_csv_v2_59541.csv`.
-- **Prebivalstvo:** Svetovna banka, indikator `SP.POP.TOTL`,
-  datoteka `API_SP.POP.TOTL_DS2_en_csv_v2_66.csv`.
-- **Geografija:** Natural Earth 1:110m,
-  `countries.geojson`, povezava z oznakami ISO 3166-1 alpha-3.
-- **JavaScript knjižnica:** lokalna D3.js 7 distribucija, `d3.min.js`.
+- Olympic results: [120 years of Olympic history](https://www.kaggle.com/datasets/heesoo37/120-years-of-olympic-history-athletes-and-results), Kaggle
+- GDP in current US dollars: [World Bank, NY.GDP.MKTP.CD](https://data.worldbank.org/indicator/NY.GDP.MKTP.CD)
+- Population: [World Bank, SP.POP.TOTL](https://data.worldbank.org/indicator/SP.POP.TOTL)
+- Country shapes: [Natural Earth, 1:110m](https://www.naturalearthdata.com/downloads/110m-cultural-vectors/)
+- Repaired names and missing results: [Olympedia](https://www.olympedia.org); one name from Slovenian Wikipedia
+- Charts are drawn with [D3](https://d3js.org) version 7, stored in `app/lib/`
 
-## Medaljna agregacija
+## Known limitations
 
-Medaljne vrstice v izvornih podatkih se lahko ponavljajo za člane ene ekipe.
-Skripta združi medaljni rezultat po let, sezoni, NOC, športu, disciplini,
-vrsti medalje in imenu ekipe. Če ima rezultat več različnih športnikov, se
-medalja šteje kot ena ekipna medalja. Če ima rezultat enega športnika, se šteje
-kot posamezna medalja tega športnika.
+**Medals**
+- The data ends in 2016. Medals follow the Kaggle file, so later doping decisions are only partly included.
+- The 1906 Games and Art Competitions are left out.
+- A team medal counts once for the country, but once for each member in the athletes ranking.
+- Historical states (for example the Soviet Union) are separate, as they competed. They are not on the map or in the scatter plot.
+- The file counts the joint German team of 1956-1964 as Germany and the Russian Empire as Russia.
 
-Tako se razlikujejo:
+**Economy**
+- GDP and population start in 1960, and for many countries later. Most of Eastern Europe has GDP only from about 1990.
+- GDP is not corrected for inflation, so amounts from different years are hard to compare.
+- There is no GDP for historical states, Taiwan, the Cook Islands, North Korea and the British Virgin Islands.
+- Medals per million people use only Games for which the needed value is known. The map needs only population, the scatter plot also needs GDP, so the two can show different values for the same country.
 
-- različni športniki,
-- nastopi ali zapisi športnik–dogodek,
-- posamezne medalje,
-- ekipne medalje.
+**Names and map**
+- The Kaggle file lost all special letters. We repaired the Slovenian medalists and the athletes in the overall, summer and winter top 10. Other names can still be wrong, for example in the ranking of a single sport.
+- Slovenian names of countries and sports are our own work, without an official source.
+- The map leaves out 37 small countries. They can be chosen in the controls.
+- Continents are geographic: Turkey and Georgia are in Asia, Russia is in Europe.
 
-## Normalizacija
+**Athletes**
+- The age of 5,609 athletes is unknown.
+- An athlete at several Games counts once, with the age at the first Games in the selection.
 
-Za državo in leto olimpijske izdaje se uporabljajo naslednje formule:
-
-- BDP na prebivalca = nominalni BDP / prebivalstvo.
-- Medalje na milijon prebivalcev = medalje × 1.000.000 / prebivalstvo.
-- Medalje na 100 sodelujočih športnikov =
-  medalje × 100 / številko sodelujočih športnikov.
-
-Katerakoli normalizirana vrednost ostane `null`, če je imenovalec manjši ali
-enak nič ali če podatka o imenovalcu ni. Vrednosti se ne interpolirajo ali
-izmišljajo.
-
-## Koordinirane interakcije
-
-Razsevni graf, zemljevid, matrika in primerjalni grafi delijo stanje izbrane
-države, leta, sezone, športa in discipline. Klik ali čopiranje lahko izbere do
-pet držav. Premik miške nad razsevno točko ne ponovno izrisuje celotnega grafa.
-
-Za enostavno nekoordinirano kontrolno različico odprite:
-
-```text
-http://localhost:8000/index.html?baseline=1
-```
-
-Nastavitev izbriše koordinacijo med primerjalnimi pogledi, vendar obdrži isti
-prikaz in krmilnike. Ni treba vzdrževati druge kopije aplikacije.
-
-## Omejitve
-
-- Nominalni BDP ni prilagojen inflaciji ali kupni moči.
-- Podatki o prebivalstvu in BDP nimajo popolne zgodovinske pokritosti.
-- Zgodovinski NOC-i niso vedno preslikani na eno današnjo državo.
-- Zaradi tega se dvoumne delegacije iz ekonomskih primerjav izključijo.
-- Podatki o starosti, višini ali teži so lahko manjkajoči.
-- Medaljni dosežki pred sodobnimi standardi in reševanja poznejših diskvalifikacij
-  niso nujno popolnoma enaki uradnim popolnim tabelam.
-- Korelacije in trendne premice opisujejo vzorec izbranega vzorca, ne vzroka.
-
-## Načrt evalvacije
-
-Evalvacijski protokol primerja koordinirano vizualizacijo z nekoordinirano
-kontrolno različico `?baseline=1`.
-
-1. Preverite 12–20 udeležencev z enakimi raziskovalnimi nalogami:
-   najdi državo z največjim številom medalj, primerjaj izbrano državo med
-   izbrano poletno izdajo, najdi šport z največjim deležem medalj in prepoznaj
-   državo z nič medalj kljub sodelovanju.
-2. Na vsaki nalogi merite čas do odgovora, pravilnost odgovora in zaupanje.
-3. Izmenjajte vrstni red obeh pogojev in uporabite isto nalogo ter časovno omejitev.
-4. Po vsaki različici uporabite krajši vprašalnik o jasnosti, delu z filtrirnimi
-   kontrolami, koordinaciji med grafikoni, zaznavni obremenitvi in zaznavni
-   uporabnosti.
-5. Zbrani podatki se analizirajo kot časovna uspešnost, natančnost in subjektivna
-   ocena. Model ne sme trditi vzročne prednosti koordinacije brez dovolj velike
-   vzorce in ustrezne statistične analize.
-
-Ta dokument opisuje načrt evalvacije, ne objavljenih rezultatov študije.
+**Page**
+- Tested in Chrome, Edge and Firefox on a computer, not in Safari and not on a real phone.
+- On phones the filter bar does not stay visible while scrolling.

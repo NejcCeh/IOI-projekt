@@ -5,7 +5,7 @@ import pandas as pd
 
 PROJECT = Path(__file__).resolve().parents[2]
 RAW = PROJECT / "data"
-TABLES = PROJECT / "refactored" / "data"
+TABLES = PROJECT / "app" / "data"
 
 GDP_FILE = "API_NY.GDP.MKTP.CD_DS2_en_csv_v2_59541.csv"
 POPULATION_FILE = "API_SP.POP.TOTL_DS2_en_csv_v2_66.csv"

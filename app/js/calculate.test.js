@@ -1,4 +1,4 @@
-// Run: node --test refactored/js/calculate.test.js
+// Run: node --test app/js/calculate.test.js
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 

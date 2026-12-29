@@ -1,8 +1,10 @@
 # PLAN: rewrite of the Olympic data visualization
 
-**Status: approved on 29 December 2026.** The decisions are in section 10. We build one step at a time (section 9), on the branch `refactor`, in the folder `refactored/`. Existing files stay as they are.
+**Status: approved on 29 December 2026.** The decisions are in section 10. We build one step at a time (section 9), on the branch `refactor`, in the folder `app/` (called `refactored/` until the clean-up).
 
 **Changed after step 6:** we simplified the app. Unlinked mode is gone, one filter bar replaces the six control strips, and the page opens without a server. Sections 3 to 7 and 10 describe the current app.
+
+**Old files.** The old app, its scripts and the raw files that nothing uses (`noc_regions.csv`, the country metadata) were deleted. Sections 1 and 2 still mention them. They are in Git under the tag `before-cleanup`.
 
 **How to read this.** Numbers come from scripts run on the files in `data/` on 29 December 2026, unless a source is named. "Unverified" marks what we could not check. "Games" means one edition, for example 2016 Summer.
 
@@ -227,7 +229,7 @@ One file, `data.js`, which sets `App.data`. Tables are stored by column, because
 
 **Medals and athlete medals are separate on purpose.** A relay gold is one medal for the country, but one for each member. Adding athlete medals would give wrong country totals.
 
-**Hand-checked input tables** (new, in `refactored/data/`)
+**Hand-checked input tables** (new, in `app/data/`)
 - `noc_table.csv`: NOC, Slovenian name, ISO code, continent, historical yes/no. 227 rows. This replaces all name matching.
 - `sports_table.csv`: English and Slovenian sport name, 65 rows.
 - `missing_results.csv`: Dæhlie's results.
@@ -243,10 +245,9 @@ Left out because no chart uses them: height, weight, host city, event names, tot
 ## 6. Code structure
 
 ```
-refactored/
+app/
   index.html                filter bar, chart containers, order of the scripts        197
   styles.css                                                                          431
-  README.md                 how to open the page, prepare the data and run the tests      104
   lib/d3.min.js             copy of the existing file
   data/                     data.js, world.js and the five hand tables
   prepare/
