@@ -6,9 +6,24 @@
     <title>Olimpijske igre skozi podatke</title>
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="styles.css">
-    <!-- d3.min.js creates the global variable d3, which all charts use. -->
+    <!-- The order matters: every file only uses what the files above it have added. -->
     <script defer src="lib/d3.min.js"></script>
-    <script type="module" src="js/main.js"></script>
+    <script defer src="js/app.js"></script>
+    <script defer src="data/data.js"></script>
+    <script defer src="data/world.js"></script>
+    <script defer src="js/selection.js"></script>
+    <script defer src="js/calculate.js"></script>
+    <script defer src="js/helpers.js"></script>
+    <script defer src="js/colorscale.js"></script>
+    <script defer src="js/charts/map.js"></script>
+    <script defer src="js/charts/ranking.js"></script>
+    <script defer src="js/charts/timeline.js"></script>
+    <script defer src="js/charts/scatter.js"></script>
+    <script defer src="js/charts/demographics.js"></script>
+    <script defer src="js/charts/heatmap.js"></script>
+    <script defer src="js/controls.js"></script>
+    <script defer src="js/card.js"></script>
+    <script defer src="js/main.js"></script>
   </head>
   <body>
     <header class="page-header">
@@ -22,18 +37,43 @@
       </div>
     </header>
 
-    <main class="page-width">
-      <!-- Stays visible if the page is opened without a local web server. -->
-      <p id="status">
-        Podatki se nalagajo … Če se stran ne prikaže, jo odprite prek lokalnega
-        spletnega strežnika (python -m http.server).
-      </p>
+    <!-- One selection for all charts. controls.js adds the countries, sports and years. -->
+    <div id="filters">
+      <div class="page-width">
+        <label>Države <select id="country"><option value="">dodaj …</option></select></label>
+        <label>Šport <select id="sport"><option value="">vsi</option></select></label>
+        <label>Od leta <select id="from-year"></select></label>
+        <label>Do leta <select id="to-year"></select></label>
+        <label>
+          Sezona
+          <select id="season">
+            <option value="">obe</option>
+            <option value="summer">poletne</option>
+            <option value="winter">zimske</option>
+          </select>
+        </label>
+        <label>
+          Medalje
+          <select id="medal">
+            <option value="">vse</option>
+            <option value="0">zlate</option>
+            <option value="1">srebrne</option>
+            <option value="2">bronaste</option>
+          </select>
+        </label>
+        <button id="reset" type="button">Ponastavi</button>
+        <div id="chips"></div>
+        <p id="limit-message" role="status" hidden>
+          Izberete lahko največ 5 držav. Najprej eno odstranite.
+        </p>
+      </div>
+    </div>
 
-      <div id="charts" hidden>
+    <main class="page-width">
+      <div id="charts">
         <section id="map" class="card">
           <h2>Zemljevid: kje so uspešne države?</h2>
           <p class="subtitle"></p>
-          <div class="controls"></div>
           <label class="measure-label">
             Barva prikazuje
             <select class="measure">
@@ -58,7 +98,6 @@
         <section id="ranking" class="card">
           <h2>Lestvica: kdo je osvojil največ medalj?</h2>
           <p class="subtitle"></p>
-          <div class="controls"></div>
           <label class="measure-label">
             Lestvica prikazuje
             <select class="measure">
@@ -79,7 +118,6 @@
         <section id="timeline" class="card">
           <h2>Razvoj: kako se spreminjata uspeh in bogastvo?</h2>
           <p class="subtitle"></p>
-          <div class="controls"></div>
           <label class="measure-label">
             Zgornji graf prikazuje
             <select class="measure">
@@ -100,7 +138,6 @@
         <section id="scatter" class="card">
           <h2>Bogastvo: ali bogatejše države osvojijo več medalj?</h2>
           <p class="subtitle"></p>
-          <div class="controls"></div>
           <label class="measure-label">
             Navpična os prikazuje
             <select class="measure">
@@ -115,10 +152,21 @@
           <p class="note"></p>
         </section>
 
+        <section id="demographics" class="card card-wide">
+          <h2>Športniki: kdo nastopa na igrah?</h2>
+          <p class="subtitle"></p>
+          <p class="women-share"></p>
+          <div class="plot"></div>
+          <div class="legend">
+            <span><i class="swatch men"></i>moški</span>
+            <span><i class="swatch women"></i>ženske</span>
+          </div>
+          <p class="note"></p>
+        </section>
+
         <section id="heatmap" class="card card-wide">
           <h2>Športi: v čem in kdaj so države uspešne?</h2>
           <p class="subtitle"></p>
-          <div class="controls"></div>
           <div class="legend">
             <span><i class="swatch"></i>športa ni bilo ali država ni nastopila na igrah</span>
             <span><i class="swatch legend-zero"></i>0 medalj</span>
@@ -131,19 +179,6 @@
             <span>Klik na leto izbere igre, klik na ime športa izbere šport. Ponovni klik izbiro odstrani.</span>
           </div>
           <div class="plot"></div>
-          <p class="note"></p>
-        </section>
-
-        <section id="demographics" class="card card-wide">
-          <h2>Športniki: kdo nastopa na igrah?</h2>
-          <p class="subtitle"></p>
-          <div class="controls"></div>
-          <p class="women-share"></p>
-          <div class="plot"></div>
-          <div class="legend">
-            <span><i class="swatch men"></i>moški</span>
-            <span><i class="swatch women"></i>ženske</span>
-          </div>
           <p class="note"></p>
         </section>
       </div>

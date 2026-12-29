@@ -20,7 +20,11 @@
 * { box-sizing: border-box; }
 
 /* Reserve the scrollbar, so charts do not become too wide when it appears. */
-html { overflow-y: scroll; }
+html {
+  overflow-y: scroll;
+  /* Moving through the page with the keyboard must not stop below the filter bar. */
+  scroll-padding-top: 110px;
+}
 
 /* Our own display values below would otherwise beat the hidden attribute. */
 [hidden] { display: none !important; }
@@ -44,8 +48,7 @@ footer,
 .note,
 .legend,
 .no-data-message,
-.controls label,
-.chips,
+#filters,
 .measure-label {
   color: var(--muted);
   font-size: var(--small-text);
@@ -145,31 +148,38 @@ footer {
   text-align: center;
 }
 
-/* Control strip */
+/* Filter bar */
 
-.controls {
+#filters {
+  position: sticky;
+  z-index: 5;
+  top: 0;
+  padding: 8px 0;
+  border-bottom: 1px solid #cedbd2;
+  background: var(--surface);
+  box-shadow: 0 2px 6px rgba(28, 42, 36, .08);
+}
+
+#filters .page-width {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
-  gap: 8px;
+  gap: 4px 8px;
 }
 
-.controls label {
+#filters label {
   display: grid;
-  flex: 1 1 84px;
-  gap: 3px;
-  min-width: 0;
-  max-width: 220px;
+  gap: 2px;
   font-weight: 600;
 }
 
-/* Country and sport names need more room than years. */
-.controls label:nth-of-type(-n + 2) { flex-grow: 2; }
+/* Fixed, because the names of countries and sports have very different lengths. */
+#country,
+#sport { width: 150px; }
 
 select,
 button {
   min-height: 32px;
-  min-width: 0;
   padding: 4px 8px;
   border: 1px solid #ccd8d0;
   border-radius: 4px;
@@ -185,25 +195,35 @@ button:focus-visible {
   outline-offset: 2px;
 }
 
-.reset {
+#reset {
   color: var(--green-dark);
   font-weight: 700;
 }
 
-.chips {
+/* Two rows of chips are as high as the filters, so the bar does not grow. */
+#chips {
   display: flex;
-  flex: 1 0 100%;
+  flex: 1 1 360px;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
+  gap: 4px 6px;
 }
 
 .chip {
-  min-height: 26px;
-  padding: 2px 10px;
+  max-width: 160px;
+  min-height: 24px;
+  overflow: hidden;
+  padding: 0 8px;
   border-width: 2px;
   border-radius: 999px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#limit-message {
+  flex: 1 0 100%;
+  margin: 0;
+  color: #a3271d;
+  font-weight: 600;
 }
 
 .measure-label {
@@ -242,13 +262,6 @@ svg text { fill: var(--ink); }
 }
 
 .outline-line { stroke-width: 3; }
-
-.limit-message {
-  flex: 1 0 100%;
-  margin: 0;
-  color: #a3271d;
-  font-weight: 600;
-}
 
 .clickable:hover { opacity: .8; }
 
@@ -307,6 +320,9 @@ svg text { fill: var(--ink); }
 }
 
 /* Heatmap */
+
+/* Cells cannot be clicked. Without this, their numbers would show a text cursor. */
+.cell { cursor: default; }
 
 .cell text {
   text-anchor: middle;
@@ -407,4 +423,9 @@ text.outside-period,
 
 @media (max-width: 1000px) {
   #charts { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* On a phone the bar would fill half of the screen, so there it scrolls away. */
+@media (max-width: 600px) {
+  #filters { position: static; }
 }

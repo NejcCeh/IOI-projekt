@@ -1,26 +1,19 @@
-import { createCard } from "./card.js";
-import { createDemographics } from "./charts/demographics.js";
-import { createHeatmap } from "./charts/heatmap.js";
-import { createMap } from "./charts/map.js";
-import { createRanking } from "./charts/ranking.js";
-import { createScatter } from "./charts/scatter.js";
-import { createTimeline } from "./charts/timeline.js";
-import { loadFiles, showLoadError, showPage } from "./load.js";
-import { createStore, isLinkedMode } from "./selection.js";
+// Starts the page.
+(function () {
+  const {
+    createCard, createControls, createDemographics, createHeatmap, createMap, createRanking,
+    createScatter, createStore, createTimeline, showLimitMessage,
+  } = App;
 
-async function start() {
-  const files = await loadFiles();
-  const store = createStore(isLinkedMode());
-  showPage();
+  const store = createStore(showLimitMessage);
 
-  createCard("map", createMap, files, store);
-  createCard("ranking", createRanking, files, store);
-  createCard("timeline", createTimeline, files, store);
-  createCard("scatter", createScatter, files, store);
-  createCard("heatmap", createHeatmap, files, store);
-  createCard("demographics", createDemographics, files, store);
+  createControls(store);
+  createCard("map", createMap, store);
+  createCard("ranking", createRanking, store);
+  createCard("timeline", createTimeline, store);
+  createCard("scatter", createScatter, store);
+  createCard("demographics", createDemographics, store);
+  createCard("heatmap", createHeatmap, store);
 
   window.addEventListener("resize", store.drawAll);
-}
-
-start().catch(showLoadError);
+})();

@@ -1,12 +1,15 @@
 // Run: node --test refactored/js/calculate.test.js
-import assert from "node:assert/strict";
-import { test } from "node:test";
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
 
-import {
-  buildDemographics, buildHeatmap, buildTimeline, compareWithGdp, rankAthletes,
-  rankContinents, rankCountries, summarizeCountries,
-} from "./calculate.js";
-import { EMPTY_SELECTION } from "./selection.js";
+require("./app.js");
+require("./selection.js");
+require("./calculate.js");
+
+const {
+  EMPTY_SELECTION, buildDemographics, buildHeatmap, buildTimeline, compareWithGdp,
+  rankAthletes, rankContinents, rankCountries, summarizeCountries,
+} = App;
 
 // Country 0 has no population for 1952, country 1 never has one.
 const data = {
@@ -71,6 +74,12 @@ test("a country without population has no medals per million, not zero", () => {
 test("taking part without medals gives 0, not taking part gives no summary", () => {
   assert.equal(summaryOf(1, { sport: 1 }).total, 0);
   assert.equal(summaryOf(1, { fromYear: 1960 }), undefined);
+});
+
+test("a sport that was not held at the selected Games gives no summaries, not 0", () => {
+  const impossible = { ...EMPTY_SELECTION, sport: 0, season: "winter" };
+  assert.equal(summarizeCountries(data, impossible).length, 0);
+  assert.equal(compareWithGdp(data, impossible).length, 0);
 });
 
 test("season, sport and medal type filter the medals", () => {

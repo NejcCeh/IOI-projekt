@@ -1,4 +1,4 @@
-"""Checks data.json and world.json. Run: python -m pytest refactored/prepare"""
+"""Checks data.js and world.js. Run: python -m pytest refactored/prepare"""
 import json
 
 import pandas as pd
@@ -23,13 +23,15 @@ KNOWN_TOTALS = [
 ]
 
 
-def read_json(name):
-    return json.loads((TABLES / name).read_text(encoding="utf-8"))
+def read_script(name):
+    """The content of a data file without the JavaScript around it."""
+    text = (TABLES / f"{name}.js").read_text(encoding="utf-8")
+    return json.loads(text.removeprefix(f"App.{name} = ").removesuffix(";\n"))
 
 
 @pytest.fixture(scope="module")
 def data():
-    return read_json("data.json")
+    return read_script("data")
 
 
 def decode(data, table):
@@ -165,6 +167,6 @@ def test_no_duplicate_rows(data):
 
 
 def test_map_codes():
-    codes = [shape["properties"]["iso3"] for shape in read_json("world.json")["features"]]
+    codes = [shape["properties"]["iso3"] for shape in read_script("world")["features"]]
     assert "-99" not in codes and len(codes) == len(set(codes))
     assert {"FRA", "NOR", "XKX", "SVN"} <= set(codes)

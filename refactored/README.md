@@ -11,29 +11,23 @@ A web page with six charts about Olympic medals, athletes and the wealth of coun
 | Heatmap | In which sports and at which Games did countries win medals? |
 | Demographics | How old are the athletes, and how many are women? |
 
-## Run the page
+## Open the page
 
-You need Python and a browser from about 2024 or newer.
+Double-click `index.html`. The page needs no server, no installation and no internet connection, only a browser from about 2024 or newer.
 
-```
-cd refactored
-python -m http.server
-```
+## Use the page
 
-Open <http://localhost:8000>. Opening `index.html` with a double click does not work, because browsers block JavaScript modules and data files without a web server.
+All charts share one selection. Change it in the bar at the top, or click on a chart:
 
-## The two modes
+- a country on the map, in the ranking or in the scatter plot (up to 5 countries)
+- a year or a sport in the heatmap
+- drag over the time chart to choose a period
 
-| Address | Mode |
-|---|---|
-| <http://localhost:8000> | **Linked** (default): all charts share one selection. A click in one chart changes all of them. |
-| <http://localhost:8000/?mode=unlinked> | **Unlinked**: every chart has its own selection. A click changes only that chart. |
-
-Everything else is the same: charts, data, layout, colors and controls. We compare the two modes in our evaluation. Demographics has no medal control in either mode, because it shows everyone who took part, not only medal winners.
+The bar always shows the current selection, and "Ponastavi" clears it. The switches inside a chart change only that chart.
 
 ## Prepare the data
 
-The page only needs `data/data.json` and `data/world.json`, and both are already here. Run the preparation only after changing the raw data or one of the tables below. We used Python 3.13 and pandas 3.0. From the project folder (one level above this one):
+The page only needs `data/data.js` and `data/world.js`, and both are already here. Run the preparation only after changing the raw data or one of the tables below. We used Python 3.13 and pandas 3.0. From the project folder (one level above this one):
 
 ```
 pip install pandas pytest
@@ -64,9 +58,11 @@ The first command checks the prepared data, for example against published medal 
 ## Where to find things
 
 - `prepare/`: Python code that makes the two data files
-- `js/selection.js`: the selection and the two modes
+- `js/app.js`: the global object `App`, through which the files share functions
+- `js/selection.js`: the shared selection
 - `js/calculate.js`: all calculations
-- `js/card.js`, `js/controls.js`: join each chart with its controls
+- `js/controls.js`: the filter bar
+- `js/card.js`: joins a chart with its title and its switch
 - `js/charts/`: one file per chart
 
 ## Data sources
@@ -104,6 +100,5 @@ The first command checks the prepared data, for example against published medal 
 - An athlete at several Games counts once, with the age at the first Games in the selection.
 
 **Page**
-- Tested only in Chrome on a computer.
-- With more than 10 countries, colors repeat. This can only happen in unlinked mode.
-- The Python server is very simple. If several browsers open the page at the same moment, some files may not load; reload the page.
+- Tested in Chrome, Edge and Firefox on a computer, not in Safari and not on a real phone.
+- On phones the filter bar does not stay visible while scrolling.

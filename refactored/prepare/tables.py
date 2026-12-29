@@ -1,4 +1,4 @@
-"""Arranges all results in the format of data.json (PLAN.md, section 5)."""
+"""Arranges all results in the format of data.js (PLAN.md, section 5)."""
 import pandas as pd
 
 from economy import build_economy

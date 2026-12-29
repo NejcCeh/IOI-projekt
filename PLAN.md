@@ -2,9 +2,11 @@
 
 **Status: approved on 29 December 2026.** The decisions are in section 10. We build one step at a time (section 9), on the branch `refactor`, in the folder `refactored/`. Existing files stay as they are.
 
+**Changed after step 6:** we simplified the app. Unlinked mode is gone, one filter bar replaces the six control strips, and the page opens without a server. Sections 3 to 7 and 10 describe the current app.
+
 **How to read this.** Numbers come from scripts run on the files in `data/` on 29 December 2026, unless a source is named. "Unverified" marks what we could not check. "Games" means one edition, for example 2016 Summer.
 
-**Course facts** (`projectSpec/specification.pdf`): report 20 %, code 15 %, presentation 10 %, proposal 5 %, optional video +2 % bonus. Report due 8 January 2027, defenses 12-13 January, slides 14 January, presentations 15 January, code 17 January. Late work loses 25 % per day. The report needs an evaluation, so linked and unlinked mode matter more than extra features.
+**Course facts** (`projectSpec/specification.pdf`): report 20 %, code 15 %, presentation 10 %, proposal 5 %, optional video +2 % bonus. Report due 8 January 2027, defenses 12-13 January, slides 14 January, presentations 15 January, code 17 January. Late work loses 25 % per day. The report needs an evaluation (section 7).
 
 **First finding: the repository contains two different data pipelines.**
 - The app loads `olympics-data.js` (5.3 MB), which was made by an older version of the script (commit `8658ffa`).
@@ -35,7 +37,7 @@ So some problems below exist only in what the user sees, and others only in the 
 | Economic development and success over time | Partly | Two separate charts, only for selected countries (`:496`, `:540`) | Build as two panels with one time axis |
 | Development of the Games over time | Partly | Number of athletes per Games | Keep as a measure in the time chart |
 | All charts linked | Partly | See section 3 | **Build first, this is our contribution** |
-| Test linked against unlinked | Not possible yet | In `?baseline=1` the map and all 4 country charts are empty (checked in a browser) | **Build** |
+| Test linked against unlinked | Not possible yet | In `?baseline=1` the map and all 4 country charts are empty (checked in a browser) | Built, then removed to keep the app simple. The tasks are a usability test instead |
 
 ---
 
@@ -137,6 +139,7 @@ Each cell shows *now -> planned*. "Period" is a from-to range of years.
 
 - GDP and population do not depend on sport or medal type. In the time chart, the GDP panel reacts only to country and period (and shows only years with Games of the chosen season).
 - A country selection holds up to 5 countries, each with a fixed color in all charts.
+- If the selected sport was never held at the selected Games (judo in winter), the charts show "Za ta izbor ni podatkov" instead of 0 medals. The time chart and the heatmap do not filter by period, so they still show the other years.
 - With several countries selected, the heatmap and demographics show their **sum**, and the title names the countries.
 
 ---
@@ -163,16 +166,18 @@ Six charts, instead of 12 now.
 - GDP is in current US dollars, not corrected for inflation. Comparing countries within one period is fine; growth over time is overstated.
 
 **Chart behaviour**
-- Clicking a sixth country changes nothing and shows a short message, in both modes.
+- Clicking a sixth country changes nothing and shows a short message in the filter bar.
 - Ranking: if countries or athletes are tied at the cut-off, a note says how many more have as many medals. Equal totals share a rank; the one with more golds is listed first.
 - Ranking of continents: special teams without a continent are left out. Selected countries change nothing there. Ranking of athletes: a color shows for which selected country they competed.
-- Demographics: one card over the full width. It has no medal control, because it shows everyone who took part.
+- Demographics: one card over the full width. It shows everyone who took part, so a selected medal type changes nothing there, and a note says so.
 - Time chart: summer and winter are separate lines (solid and dashed) and are never joined. The x axis is a real scale of years.
 - Heatmap: one card over the full width. Summer Games come first, then winter Games; each cell shows its number of medals. Sports without medals in the selection are hidden and counted below. Blank means that the sport was not held or the country was not there.
 - Heatmap: the year above a column and the name of a sport are clicked, not the cells, because a cell belongs to both.
 - Heatmap: a click on a column sets period and season to that Games. A click on the selected column returns to all years and both seasons. The previous selection is not stored.
 - Map: it has a color legend. "0 medalj" and "ni podatkov" look clearly different.
-- Countries without a map shape can be selected in the control strip.
+- One filter bar for all charts: country, sport, period, season, medal type, reset. It stays visible while scrolling (not on phones). A chart only has switches for its own measure.
+- Long names that are cut off show the whole name in a tooltip.
+- Countries without a map shape can be selected in the filter bar.
 - Every chart shows its current selection in its title or subtitle.
 
 **Removed or merged**
@@ -192,7 +197,7 @@ Six charts, instead of 12 now.
 
 **Idea:** Python cleans the data and writes small tables. The browser filters and counts them. Every selection then works in every chart, and each count is written only once.
 
-One file, `data.json`. Tables are stored by column, because repeating the key names in 185,000 rows would waste space. Numbers in `games`, `country` and `sport` are positions in the lists. `type` is 0 gold, 1 silver, 2 bronze. `athlete` is the ID from the Kaggle file.
+One file, `data.js`, which sets `App.data`. Tables are stored by column, because repeating the key names in 185,000 rows would waste space. Numbers in `games`, `country` and `sport` are positions in the lists. `type` is 0 gold, 1 silver, 2 bronze. `athlete` is the ID from the Kaggle file.
 
 ```json
 {
@@ -239,66 +244,61 @@ Left out because no chart uses them: height, weight, host city, event names, tot
 
 ```
 refactored/
-  index.html            page and chart containers                    ~160 lines
-  styles.css                                                          ~420
-  README.md             how to run, data sources
-  lib/d3.min.js         copy of the existing file
-  data/                 data.json, world.json and the five hand tables
+  index.html                filter bar, chart containers, order of the scripts        197
+  styles.css                                                                          431
+  README.md                 how to open the page, prepare the data and run the tests      104
+  lib/d3.min.js             copy of the existing file
+  data/                     data.js, world.js and the five hand tables
   prepare/
-    main.py             table of contents: runs the steps              ~15
-    tables.py           arranges all tables for data.json             ~100
-    write.py            writes one JSON file                           ~15
-    load.py             reads CSVs, applies corrections and rules      ~90
-    medals.py           is_team_event, count_medals, athlete_medals    ~80
-    economy.py          joins GDP and population by code               ~50
-    world_map.py        shrinks the map file, fixes the codes          ~30
-    test_output.py      checks from section 8                          ~90
+    main.py                 table of contents: runs the steps                         15
+    tables.py               arranges all tables for data.js                           101
+    write.py                writes one data file as a script                          14
+    load.py                 reads CSVs, applies corrections and rules                 52
+    medals.py               is_team_event, count_medals, athlete_medals               53
+    economy.py              joins GDP and population by code                          19
+    world_map.py            shrinks the map file, fixes the codes                     29
+    test_output.py          checks from section 8                                     172
   js/
-    main.js             table of contents: loads data, creates charts  ~20
-    load.js             loads the files once, loading and error message ~35
-    card.js             joins a chart with its controls and subtitle   ~50
-    selection.js        shared state, linked/unlinked                  ~120
-    calculate.js        ALL calculations in the browser               ~340
-    calculate.test.js   tests for them, run with Node                  ~210
-    controls.js         one control strip, used by every chart         ~110
-    colorscale.js       colors and legend for map and heatmap          ~35
-    helpers.js          axes, tooltip, colors, number format, empty    ~170
-    charts/map.js ranking.js timeline.js scatter.js
-           heatmap.js demographics.js                          110-250 each
+    app.js                  the global object App                                     3
+    main.js                 table of contents: creates the bar and the charts         19
+    selection.js            the shared selection and the country colors               83
+    calculate.js            ALL calculations in the browser                           360
+    calculate.test.js       tests for them, run with Node                             220
+    controls.js             the filter bar                                            101
+    card.js                 joins a chart with its title and switch                   31
+    colorscale.js           colors and legend for map and heatmap                     34
+    helpers.js              axes, tooltip, number format, empty charts                174
+    charts/map.js           where are the successful countries?                       149
+    charts/ranking.js       countries, continents, athletes                           217
+    charts/timeline.js      medals and GDP over time                                  253
+    charts/scatter.js       GDP against medals                                        129
+    charts/demographics.js  age and sex of the athletes                               115
+    charts/heatmap.js       sport x Games                                             199
 ```
 
-After step 5 and the clean-up: about 3150 lines in total, tests included (measured). Our first estimate was 1,550-1,700. The old `app.js`, `prepare_data.py`, `index.html` and `styles.css` have 2,092, in denser code.
+The numbers are lines of code. Total: 3170 without the README, tests included.
 
 **How it works, in four sentences**
-1. `selection.js` holds the selection: `{countries, sport, fromYear, toYear, season, medal}`.
-2. A click calls `select(chartId, change)`.
-3. That function updates the selection and calls `draw(selection)` on the charts that must change. This is the only place that updates charts.
+1. `selection.js` holds the one selection: `{countries, sport, fromYear, toYear, season, medal}`.
+2. The filter bar and clicks on charts call `select(change)`.
+3. That function updates the selection and calls every draw function: the filter bar and the six charts.
 4. Each chart asks `calculate.js` for its numbers and draws them.
 
 **Main functions in `calculate.js`, one per chart:** `summarizeCountries`, `rankCountries`, `rankContinents`, `rankAthletes`, `buildTimeline`, `compareWithGdp`, `buildHeatmap`, `buildDemographics`. Medals are counted from raw rows once, in `medals.py`; the browser only adds them up in `countMedals`.
 
-**Every chart file has the same form:** `createChart(container, onSelect)` returns `{draw(selection)}`. Learn one and you can explain all six.
+**Every chart file has the same form:** `createMap(parts, store)` returns `{draw(selection)}`. Learn one and you can explain all six.
 
-Python uses pandas, as now. Start with `python -m http.server`; ES modules do not work by double-clicking `index.html`.
+**Every script has the same form:** it is wrapped in a function, takes what it needs from the global object `App`, and adds what others need with `Object.assign(App, {...})`. The order of the files is in `index.html`.
+
+**No server.** The page opens with a double click. Browsers block ES modules and `fetch` for such pages, so we use normal `<script defer>` files, and Python writes the data as scripts too.
 
 ---
 
-## 7. Evaluation support
+## 7. Usability test
 
-### 7.1 Linked and unlinked mode
+The tasks are a usability test of the app: can people find answers that need more than one chart? There is no comparison with a second version.
 
-`?mode=linked` (default) and `?mode=unlinked`.
-
-- **Same in both:** six charts, data, layout, colors, tooltips and controls. Every chart has the same small control strip (country, sport, period, season, medal type). Only demographics has no medal control, in both modes, because it shows everyone who took part.
-- **The only difference:** linked mode has one selection shared by all charts. Unlinked mode has one selection per chart, so a click or a control changes only that chart.
-
-In code this is one decision in `selection.js`: update all charts or one. Every task can be solved in both modes; in unlinked mode the user must repeat the selection.
-
-We decided against one global filter bar. It would be tidier, but in unlinked mode it would either still link the charts or not exist, and the comparison would be unfair. This is the main weakness of the current `?baseline=1`: country charts stay empty, while season and year still affect everything.
-
-### 7.2 Tasks
-
-Four tasks, each in two versions. In every task the answer from one chart is the selection for the next one. Answers were calculated from `refactored/data/data.json`; the runner-up shows that there is no tie. All 8 versions were solved again in the finished page, in both modes, with the same answers.
+Four tasks, each in two versions. In every task the answer from one chart is the selection for the next one. Answers were calculated from our data; the runner-up shows that there is no tie. All 8 versions were solved again in the finished page with the same answers.
 
 **Task 1: ranking -> time chart -> demographics**
 "Which country won the second most medals in this sport, Summer 2000-2016? At which of these Games did it win the most medals in this sport? What share of its athletes in this sport at those Games were women?"
@@ -332,14 +332,14 @@ Four tasks, each in two versions. In every task the answer from one chart is the
 | A: canoeing, 2012 | Hungary (0.60; next Slovakia 0.37) | 2000 (7; next 6) | 15 |
 | B: wrestling, 2008 | Georgia (1.04; next Armenia 0.65) | 2012 (6; next 4) | 13 |
 
-**Actions needed.** One action is one changed control or one click on a chart. Choosing a Games in the control strip takes 3 actions (from, to, season); clicking a heatmap column takes 1. These numbers were counted in the finished page, starting after a reset. "Do leta" is already 2016, so a period that ends in 2016 saves one action.
+**Actions needed.** One action is one changed filter or switch, or one click on a chart. These numbers were counted in the finished page, starting after a reset. Both versions of a task need the same number.
 
-| Task | Linked | Unlinked |
+| Task | Shortest way | Actions |
 |---|---|---|
-| 1 | **5**: sport, season, from; click country; click Games | **10**: ranking 3; time chart 2 (country, sport); demographics 5 |
-| 2 | **3**: click Games; click country; click sport | **A 9**: scatter plot 3; heatmap 1; demographics 5. **B 7**: 2016 saves one action in two charts |
-| 3 | **3**: country; click Games; click sport | **6**: time chart 1; heatmap 1; ranking 4 |
-| 4 | **5**: sport; click Games; per million; click country; click second Games | **12**: scatter plot 5; time chart 2; demographics 5 |
+| 1 | sport, season, from; click country; click Games | 5 |
+| 2 | click Games; click country; click sport | 3 |
+| 3 | country; click Games; click sport | 3 |
+| 4 | sport; click Games; per million; click country; click second Games | 5 |
 
 **What to measure:** time per task, correctness of each part, and a short questionnaire (easy to find answers, easy to connect charts, clear what is selected, confident in the answers). Participants and sessions are not part of this plan.
 
@@ -388,6 +388,7 @@ After each step we stop, report and wait for "next". Each finished step is one c
 | 4 | Heatmap and scatter plot | 1 Jan |
 | 5 | Demographics; continents and athletes in the ranking | 1 Jan |
 | 6 | Every cell of the linking matrix and all 8 task versions checked in both modes; README | 2 Jan |
+| 7 | Simplified: one mode, one filter bar, no server | 2 Jan |
 
 Not planned: small-country circles on the map, clicking a continent, GDP relative to the world average.
 
@@ -398,5 +399,7 @@ Not planned: small-country circles on the map, clicking a continent, GDP relativ
 1. Historical states stay separate, as they competed.
 2. The 1906 Games and Art Competitions are left out.
 3. Sports only, no single events.
-4. The same control strip on every chart, in both modes. Later exception: demographics has no medal control.
-5. Participants and sessions are not planned here. Linked mode, unlinked mode and the tasks are built.
+4. One filter bar for all charts. (First: the same control strip on every chart.)
+5. Only one mode: all charts share one selection. (First: also an unlinked mode for comparison.)
+6. The page opens by double click, without a server.
+7. Participants and sessions of the usability test are not planned here.
