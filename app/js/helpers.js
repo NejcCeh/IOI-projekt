@@ -103,9 +103,9 @@
   }
 
   // Numbers on the left with horizontal grid lines.
-  function addValueAxis(svg, x, y, measure) {
+  function addValueAxis(svg, x, y, measure, values = y.ticks(VALUE_TICK_COUNT)) {
     const [left, right] = x.range();
-    let ticks = y.ticks(VALUE_TICK_COUNT);
+    let ticks = values;
     if (measure.format === formatNumber) {
       ticks = ticks.filter(Number.isInteger);
     }

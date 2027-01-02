@@ -7,6 +7,8 @@
   } = App;
 
   const HEIGHT_SHARE = 0.52;
+  // On a wide page, the whole map should still fit on the screen.
+  const MAX_HEIGHT = 660;
   const HATCH_ID = "hatch";
   const HATCH_SIZE = 6;
 
@@ -39,7 +41,7 @@
     }
 
     function drawShapes(shapes, color, selectedCountries) {
-      const height = chartWidth(plot) * HEIGHT_SHARE;
+      const height = Math.min(chartWidth(plot) * HEIGHT_SHARE, MAX_HEIGHT);
       const { svg, width } = startDrawing(plot, height);
       const projection = d3.geoNaturalEarth1().fitSize([width, height], { type: "Sphere" });
       const path = d3.geoPath(projection);

@@ -71,7 +71,7 @@
 
     <main class="page-width">
       <div id="charts">
-        <section id="map" class="card">
+        <section id="map" class="card card-wide">
           <h2>Zemljevid: kje so uspešne države?</h2>
           <p class="subtitle"></p>
           <label class="measure-label">
@@ -135,7 +135,7 @@
           <p class="note"></p>
         </section>
 
-        <section id="scatter" class="card">
+        <section id="scatter" class="card card-wide">
           <h2>Bogastvo: ali bogatejše države osvojijo več medalj?</h2>
           <p class="subtitle"></p>
           <label class="measure-label">
@@ -145,9 +145,14 @@
               <option value="perMillion">medalje na milijon prebivalcev</option>
             </select>
           </label>
+          <label class="measure-label">
+            <input class="trend-toggle" type="checkbox" checked>
+            Pokaži trendno črto
+          </label>
           <div class="plot"></div>
           <div class="legend">
             <span>Vsaka pika je ena država. Klik na piko izbere državo.</span>
+            <span class="trend-legend"><i class="line-key trend-key"></i>trend vseh prikazanih držav (linearna regresija na logaritemskih oseh)</span>
           </div>
           <p class="note"></p>
         </section>

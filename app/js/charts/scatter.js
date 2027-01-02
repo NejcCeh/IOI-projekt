@@ -2,27 +2,37 @@
 (function () {
   const {
     MEDAL_MEASURES, data, addBottomAxis, addTitle, addValueAxis, compareWithGdp,
-    countryNames, createValueScale, describeAbsent, formatDecimal, formatNumber,
-    hideTooltip, showNoData, showTooltip, startDrawing,
+    countryNames, describeAbsent, fitLine, formatDecimal, formatNumber, hideTooltip,
+    showNoData, showTooltip, startDrawing,
   } = App;
 
-  const HEIGHT = 390;
+  const HEIGHT = 560;
   const MARGIN = { top: 32, right: 30, bottom: 52, left: 58 };
   const TITLE_Y = 14;
   const GDP_TICKS = [10, 30, 100, 300, 1000, 3000, 10000, 30000, 100000, 300000];
+  const VALUE_TICKS = [0, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000];
+  const MIN_VALUE_TICKS = 4;
+  const TREND_CLIP_ID = "trend-clip";
   // Free space left of the poorest and right of the richest country.
   const GDP_MARGIN = 1.3;
   const DOT_RADIUS = 5;
   const SELECTED_RADIUS = 7;
   const LABEL_GAP = 5;
 
-  function createScatter(parts, { colorOf, toggleCountry }) {
-    const { plot, note, measureSelect } = parts;
+  function createScatter(parts, { colorOf, getSelection, toggleCountry }) {
+    const { card, plot, note, measureSelect } = parts;
+    const trendToggle = card.querySelector(".trend-toggle");
+    const trendLegend = card.querySelector(".trend-legend");
+
+    // This switch belongs to this chart only, like the one for the measure.
+    trendToggle.addEventListener("change", () => draw(getSelection()));
 
     function draw(selection) {
       const measure = MEDAL_MEASURES[measureSelect.value];
       const summaries = compareWithGdp(data, selection);
       const points = summaries.filter((summary) => summary.gdpPerCapita !== null);
+      const trend = trendToggle.checked ? calculateTrend(points, measure) : null;
+      trendLegend.hidden = trend === null;
       note.textContent = describeMissing(summaries, selection.countries);
       if (points.length === 0) {
         showNoData(plot);
@@ -30,13 +40,15 @@
       }
       const { svg, width } = startDrawing(plot, HEIGHT);
       const x = createGdpScale(points, width);
-      const highest = d3.max(points, measure.read);
-      const y = createValueScale(highest, HEIGHT - MARGIN.bottom, MARGIN.top);
+      const y = createMedalScale(d3.max(points, measure.read));
       addAxes(svg, x, y, measure);
       const isSelected = (point) => selection.countries.includes(point.country);
       // Selected countries come last, so no other point covers them.
       const drawingOrder = d3.sort(points, isSelected);
       addPoints(svg, drawingOrder, isSelected, x, (point) => y(measure.read(point)));
+      if (trend !== null) {
+        addTrendLine(svg, trend, points, x, y);
+      }
       addNames(svg, points.filter(isSelected), x, (point) => y(measure.read(point)));
     }
 
@@ -111,9 +123,62 @@
       .range([MARGIN.left, width - MARGIN.right]);
   }
 
+  // Also logarithmic, but of 1 + value, so that countries with 0 medals have a place.
+  // This is what scaleSymlog does.
+  function createMedalScale(highest) {
+    return d3.scaleSymlog()
+      .domain([0, highest || 1])
+      .nice()
+      .range([HEIGHT - MARGIN.bottom, MARGIN.top]);
+  }
+
+  // Small values have too few of the round numbers, so there the usual ticks are used.
+  function listValueTicks(y) {
+    const [, highest] = y.domain();
+    const ticks = VALUE_TICKS.filter((tick) => tick <= highest);
+    return ticks.length < MIN_VALUE_TICKS ? undefined : ticks;
+  }
+
+  // The same logarithms as on the two axes, so the trend is a straight line there.
+  function calculateTrend(points, measure) {
+    return fitLine(points.map((point) => (
+      [Math.log(point.gdpPerCapita), Math.log1p(measure.read(point))]
+    )));
+  }
+
+  // From the logarithm back to medals. scaleSymlog mirrors its values around 0, so a
+  // trend below 0 must be mirrored too, or the line would start at a wrong angle.
+  function undoLogarithm(value) {
+    return Math.sign(value) * Math.expm1(Math.abs(value));
+  }
+
+  // From the poorest to the richest country. Where the trend is below 0 medals or
+  // above the chart, it is cut off.
+  function addTrendLine(svg, { slope, intercept }, points, x, y) {
+    const ends = d3.extent(points, (point) => point.gdpPerCapita);
+    const [y1, y2] = ends.map((gdp) => y(undoLogarithm(intercept + slope * Math.log(gdp))));
+    const [left, right] = x.range();
+    const [bottom, top] = y.range();
+    svg.append("clipPath")
+      .attr("id", TREND_CLIP_ID)
+      .append("rect")
+      .attr("x", left)
+      .attr("y", top)
+      .attr("width", right - left)
+      .attr("height", bottom - top);
+    svg.append("g")
+      .attr("clip-path", `url(#${TREND_CLIP_ID})`)
+      .append("line")
+      .attr("class", "trend-line")
+      .attr("x1", x(ends[0]))
+      .attr("x2", x(ends[1]))
+      .attr("y1", y1)
+      .attr("y2", y2);
+  }
+
   function addAxes(svg, x, y, measure) {
-    addValueAxis(svg, x, y, measure);
-    addTitle(svg, measure.title, TITLE_Y);
+    addValueAxis(svg, x, y, measure, listValueTicks(y));
+    addTitle(svg, `${measure.title} (logaritemska os)`, TITLE_Y);
 
     const [lowest, highest] = x.domain();
     const ticks = GDP_TICKS.filter((tick) => tick >= lowest && tick <= highest);

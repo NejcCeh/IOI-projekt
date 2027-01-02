@@ -155,7 +155,7 @@ Six charts, instead of 12 now.
 | 1. **Map** | Where are the successful countries? | medals, population | Click selects a country. Switch: medals / per million |
 | 2. **Ranking** (bars, gold-silver-bronze) | Who is best? | medals, athlete medals | Switch: countries / continents / athletes. Click on a country selects it |
 | 3. **Time chart** (two panels, one time axis) | How do success and wealth develop? | medals, participants, economy | Drag to select a period. Switch: medals / per million / athletes. Lower panel: GDP per capita |
-| 4. **Scatter plot** | Do rich countries win more? | medals, economy | Click selects a country. Switch: medals / per million. Logarithmic GDP axis. Selected countries show their names |
+| 4. **Scatter plot** | Do rich countries win more? | medals, economy | Click selects a country. Switches: medals / per million, trend line on / off. Both axes are logarithmic; the medal axis uses log(1 + y), so 0 medals stay visible. The trend line is a linear regression on these logarithms, over all shown countries. Selected countries show their names |
 | 5. **Heatmap** | Which sports is a country strong in, and when? | medals | Click on a row selects a sport, click on a column selects that Games |
 | 6. **Demographics** (age groups, men and women side by side, share of women as text) | Who takes part? | participants | None of its own; reacts to the others |
 
@@ -190,7 +190,7 @@ Six charts, instead of 12 now.
 | "Medalje po državah", medal-type chart for selected countries | Merged into 2 |
 | Country timeline, GDP timeline, participation chart | Merged into 3 |
 | Medals by sport (two charts) | Covered by 5 |
-| Four number tiles, play button, trend line, bubble size, medals per 100 athletes, total GDP, event search and sorting | Removed: not in the proposal, or not worth the extra controls in a user test |
+| Four number tiles, play button, bubble size, medals per 100 athletes, total GDP, event search and sorting | Removed: not in the proposal, or not worth the extra controls in a user test |
 | Selecting single events (e.g. 100 m) | Removed (decision 3) |
 
 ---
@@ -263,16 +263,16 @@ app/
     app.js                  the global object App                                     3
     main.js                 table of contents: creates the bar and the charts         19
     selection.js            the shared selection and the country colors               83
-    calculate.js            ALL calculations in the browser                           360
-    calculate.test.js       tests for them, run with Node                             220
+    calculate.js            ALL calculations in the browser                           374
+    calculate.test.js       tests for them, run with Node                             231
     controls.js             the filter bar                                            101
     card.js                 joins a chart with its title and switch                   31
     colorscale.js           colors and legend for map and heatmap                     34
     helpers.js              axes, tooltip, number format, empty charts                174
-    charts/map.js           where are the successful countries?                       149
+    charts/map.js           where are the successful countries?                       151
     charts/ranking.js       countries, continents, athletes                           217
     charts/timeline.js      medals and GDP over time                                  253
-    charts/scatter.js       GDP against medals                                        129
+    charts/scatter.js       GDP against medals                                        194
     charts/demographics.js  age and sex of the athletes                               115
     charts/heatmap.js       sport x Games                                             199
 ```

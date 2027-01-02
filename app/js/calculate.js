@@ -3,6 +3,7 @@
   const { FIRST_YEAR, LAST_YEAR } = App;
 
   const ONE_MILLION = 1_000_000;
+  const MIN_TREND_POINTS = 3;
   // The label of every age group and its youngest age.
   const AGE_GROUPS = [
     { start: 0, label: "do 14" },
@@ -278,6 +279,19 @@
     });
   }
 
+  // The straight line that fits the points best (least squares). The points are [x, y].
+  // Two points always lie on a line, so they show no trend: then the result is null.
+  function fitLine(points) {
+    const meanX = average(points.map(([x]) => x));
+    const meanY = average(points.map(([, y]) => y));
+    const spreadX = sum(points.map(([x]) => (x - meanX) ** 2));
+    if (points.length < MIN_TREND_POINTS || spreadX === 0) {
+      return null;
+    }
+    const slope = sum(points.map(([x, y]) => (x - meanX) * (y - meanY))) / spreadX;
+    return { slope, intercept: meanY - slope * meanX };
+  }
+
   // The heatmap: one row per sport with one cell per Games, the strongest sport first.
   // Sport and period are its axes, so they do not filter here. A cell exists only if
   // the sport was held and a selected country was at those Games. Otherwise 0 medals
@@ -355,6 +369,6 @@
 
   Object.assign(App, {
     sum, isGamesSelected, summarizeCountries, rankCountries, rankContinents, rankAthletes,
-    buildTimeline, compareWithGdp, buildHeatmap, buildDemographics,
+    buildTimeline, compareWithGdp, fitLine, buildHeatmap, buildDemographics,
   });
 })();

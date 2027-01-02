@@ -8,7 +8,7 @@ require("./calculate.js");
 
 const {
   EMPTY_SELECTION, buildDemographics, buildHeatmap, buildTimeline, compareWithGdp,
-  rankAthletes, rankContinents, rankCountries, summarizeCountries,
+  fitLine, rankAthletes, rankContinents, rankCountries, summarizeCountries,
 } = App;
 
 // Country 0 has no population for 1952, country 1 never has one.
@@ -150,6 +150,17 @@ test("the GDP per capita of a period is the average of its Games", () => {
 
 test("a country without GDP has no GDP value, not zero", () => {
   assert.equal(gdpPointsOf()[1].gdpPerCapita, null);
+});
+
+test("the trend line is the least squares line", () => {
+  assert.deepEqual(fitLine([[0, 1], [1, 3], [2, 5]]), { slope: 2, intercept: 1 });
+  assert.deepEqual(fitLine([[0, 0], [1, 3], [2, 0]]), { slope: 0, intercept: 1 });
+});
+
+test("too few points or equal x values have no trend line", () => {
+  assert.equal(fitLine([]), null);
+  assert.equal(fitLine([[0, 1], [1, 3]]), null);
+  assert.equal(fitLine([[2, 1], [2, 3], [2, 5]]), null);
 });
 
 function heatmapOf(change) {

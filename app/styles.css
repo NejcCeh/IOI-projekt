@@ -59,6 +59,7 @@ footer,
 .bar-value { font-size: var(--small-text); }
 
 button,
+.trend-toggle,
 .clickable,
 .selects-country,
 .year-label,
@@ -67,6 +68,7 @@ button,
 /* These lie on top of something that must still react to the mouse. */
 .outline path,
 .guide-line,
+.trend-line,
 .point-label,
 .row-outline,
 #tooltip { pointer-events: none; }
@@ -190,7 +192,8 @@ button {
 }
 
 select:focus-visible,
-button:focus-visible {
+button:focus-visible,
+.trend-toggle:focus-visible {
   outline: 3px solid #9ec8ad;
   outline-offset: 2px;
 }
@@ -311,6 +314,17 @@ svg text { fill: var(--ink); }
 
 .point-selected { fill-opacity: 1; }
 
+.trend-line {
+  stroke: var(--green-dark);
+  stroke-width: 2.5;
+}
+
+.trend-toggle {
+  margin: 0 4px 0 0;
+  accent-color: var(--green);
+  vertical-align: -2px;
+}
+
 .point-label {
   font-weight: 700;
   /* A white edge keeps names readable on top of other points. */
@@ -392,6 +406,7 @@ text.outside-period,
 }
 
 .line-key-winter { border-top-style: dashed; }
+.trend-key { border-top-color: var(--green-dark); }
 
 .legend-range {
   display: grid;
