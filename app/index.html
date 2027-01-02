@@ -146,6 +146,13 @@
             </select>
           </label>
           <label class="measure-label">
+            Velikost krogov
+            <select class="size-select">
+              <option value="equal">Enaka velikost</option>
+              <option value="population">Glede na število prebivalcev</option>
+            </select>
+          </label>
+          <label class="measure-label">
             <input class="trend-toggle" type="checkbox" checked>
             Pokaži trendno črto
           </label>
@@ -153,6 +160,7 @@
           <div class="legend">
             <span>Vsaka pika je ena država. Klik na piko izbere državo.</span>
             <span class="trend-legend"><i class="line-key trend-key"></i>trend vseh prikazanih držav (linearna regresija na logaritemskih oseh)</span>
+            <div class="size-legend" hidden></div>
           </div>
           <p class="note"></p>
         </section>

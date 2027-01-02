@@ -408,6 +408,17 @@ text.outside-period,
 .line-key-winter { border-top-style: dashed; }
 .trend-key { border-top-color: var(--green-dark); }
 
+.size-legend {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+
+.size-legend svg { display: inline-block; vertical-align: middle; }
+.size-key { margin-right: 5px; }
+
 .legend-range {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

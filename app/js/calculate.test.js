@@ -146,6 +146,14 @@ test("the GDP per capita of a period is the average of its Games", () => {
   // 5 and 7 dollars per person; 6 medals and on average 2 million people.
   assert.equal(point.gdpPerCapita, 6);
   assert.equal(point.medalsPerMillion, 3);
+  assert.equal(point.population, 2_000_000);
+});
+
+test("the population in the scatter plot follows the selected period", () => {
+  const economy = { ...data.economy, gdp: [null, 5_000_000, 21_000_000, null] };
+  const winter = { ...EMPTY_SELECTION, season: "winter" };
+  const [point] = compareWithGdp({ ...data, economy }, winter);
+  assert.equal(point.population, 3_000_000);
 });
 
 test("a country without GDP has no GDP value, not zero", () => {

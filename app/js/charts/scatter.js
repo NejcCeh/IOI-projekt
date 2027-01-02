@@ -6,8 +6,9 @@
     showNoData, showTooltip, startDrawing,
   } = App;
 
-  const HEIGHT = 560;
-  const MARGIN = { top: 32, right: 30, bottom: 52, left: 58 };
+  const HEIGHT = 572;
+  // At the top there is room for half of the largest circle.
+  const MARGIN = { top: 44, right: 30, bottom: 52, left: 58 };
   const TITLE_Y = 14;
   const GDP_TICKS = [10, 30, 100, 300, 1000, 3000, 10000, 30000, 100000, 300000];
   const VALUE_TICKS = [0, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000];
@@ -18,14 +19,22 @@
   const DOT_RADIUS = 5;
   const SELECTED_RADIUS = 7;
   const LABEL_GAP = 5;
+  // Circles by population. Below the smallest radius they could hardly be seen or clicked.
+  const MIN_RADIUS = 3;
+  const MAX_RADIUS = 40;
+  const ONE_MILLION = 1_000_000;
+  const LEGEND_MILLIONS = [10, 50, 200, 1000];
 
   function createScatter(parts, { colorOf, getSelection, toggleCountry }) {
     const { card, plot, note, measureSelect } = parts;
     const trendToggle = card.querySelector(".trend-toggle");
     const trendLegend = card.querySelector(".trend-legend");
+    const sizeSelect = card.querySelector(".size-select");
+    const sizeLegend = card.querySelector(".size-legend");
 
-    // This switch belongs to this chart only, like the one for the measure.
+    // These switches belong to this chart only, like the one for the measure.
     trendToggle.addEventListener("change", () => draw(getSelection()));
+    sizeSelect.addEventListener("change", () => draw(getSelection()));
 
     function draw(selection) {
       const measure = MEDAL_MEASURES[measureSelect.value];
@@ -33,7 +42,9 @@
       const points = summaries.filter((summary) => summary.gdpPerCapita !== null);
       const trend = trendToggle.checked ? calculateTrend(points, measure) : null;
       trendLegend.hidden = trend === null;
-      note.textContent = describeMissing(summaries, selection.countries);
+      const isByPopulation = sizeSelect.value === "population";
+      sizeLegend.hidden = !isByPopulation || points.length === 0;
+      note.textContent = describeMissing(summaries, selection.countries, isByPopulation);
       if (points.length === 0) {
         showNoData(plot);
         return;
@@ -43,16 +54,25 @@
       const y = createMedalScale(d3.max(points, measure.read));
       addAxes(svg, x, y, measure);
       const isSelected = (point) => selection.countries.includes(point.country);
+      const readY = (point) => y(measure.read(point));
+      let readRadius = (point) => (isSelected(point) ? SELECTED_RADIUS : DOT_RADIUS);
       // Selected countries come last, so no other point covers them.
-      const drawingOrder = d3.sort(points, isSelected);
-      addPoints(svg, drawingOrder, isSelected, x, (point) => y(measure.read(point)));
+      let drawingOrder = d3.sort(points, isSelected);
+      if (isByPopulation) {
+        const radius = createRadiusScale(points);
+        readRadius = (point) => radiusOf(point.population, radius);
+        // The largest circles come first, so they never cover the small ones.
+        drawingOrder = d3.sort(points, (point) => -point.population);
+        updateSizeLegend(sizeLegend, radius);
+      }
+      addPoints(svg, drawingOrder, isSelected, x, readY, readRadius);
       if (trend !== null) {
         addTrendLine(svg, trend, points, x, y);
       }
-      addNames(svg, points.filter(isSelected), x, (point) => y(measure.read(point)));
+      addNames(svg, points.filter(isSelected), x, readY, readRadius);
     }
 
-    function addPoints(svg, points, isSelected, x, readY) {
+    function addPoints(svg, points, isSelected, x, readY, readRadius) {
       svg.append("g")
         .selectAll("circle")
         .data(points)
@@ -61,7 +81,7 @@
         .classed("point-selected", isSelected)
         .attr("cx", (point) => x(point.gdpPerCapita))
         .attr("cy", readY)
-        .attr("r", (point) => (isSelected(point) ? SELECTED_RADIUS : DOT_RADIUS))
+        .attr("r", readRadius)
         .style("fill", (point) => (isSelected(point) ? colorOf(point.country) : null))
         .on("click", (event, point) => toggleCountry(point.country))
         .on("mousemove", (event, point) => showTooltip(event, describePoint(point)))
@@ -69,16 +89,16 @@
     }
 
     // Names point to the middle of the chart, so they are never cut off.
-    function addNames(svg, points, x, readY) {
+    function addNames(svg, points, x, readY, readRadius) {
       const middle = d3.mean(x.range());
       const isLeft = (point) => x(point.gdpPerCapita) < middle;
-      const gap = SELECTED_RADIUS + LABEL_GAP;
+      const gap = (point) => readRadius(point) + LABEL_GAP;
       svg.append("g")
         .selectAll("text")
         .data(points)
         .join("text")
         .attr("class", "point-label")
-        .attr("x", (point) => x(point.gdpPerCapita) + (isLeft(point) ? gap : -gap))
+        .attr("x", (point) => x(point.gdpPerCapita) + (isLeft(point) ? gap(point) : -gap(point)))
         .attr("y", readY)
         .attr("dominant-baseline", "central")
         .attr("text-anchor", (point) => (isLeft(point) ? "start" : "end"))
@@ -90,12 +110,13 @@
         data.countries[point.country].name,
         `Medalje: ${formatNumber(point.total)}`,
         `Medalje na milijon prebivalcev: ${formatDecimal(point.medalsPerMillion)}`,
+        `Povprečno število prebivalcev: ${formatNumber(point.population)}`,
         `Povprečni BDP na prebivalca: ${formatNumber(point.gdpPerCapita)} USD`,
         `Upoštevane igre: ${point.gamesWithGdp} od ${point.gamesCount}`,
       ];
     }
 
-    function describeMissing(summaries, selectedCountries) {
+    function describeMissing(summaries, selectedCountries, isByPopulation) {
       const missing = summaries
         .filter((summary) => summary.gdpPerCapita === null)
         .map((summary) => summary.country);
@@ -106,6 +127,15 @@
       const selectedMissing = selectedCountries.filter((country) => missing.includes(country));
       if (selectedMissing.length > 0) {
         messages.push(`Med izbranimi: ${countryNames(data, selectedMissing)}.`);
+      }
+      // Without a population there is no GDP per capita either, so these have no place on
+      // the axis. Here they are at least named.
+      const withoutPopulation = summaries
+        .filter((summary) => summary.gamesWithPopulation === 0)
+        .map((summary) => summary.country);
+      if (isByPopulation && withoutPopulation.length > 0) {
+        const names = countryNames(data, withoutPopulation);
+        messages.push(`Od teh so brez podatka o prebivalstvu: ${names}.`);
       }
       messages.push(describeAbsent(data, summaries, selectedCountries));
       return messages.join(" ");
@@ -121,6 +151,46 @@
     return d3.scaleLog()
       .domain([lowest / GDP_MARGIN, highest * GDP_MARGIN])
       .range([MARGIN.left, width - MARGIN.right]);
+  }
+
+  // The square root makes the area, not the radius, proportional to the population.
+  function createRadiusScale(points) {
+    return d3.scaleSqrt()
+      .domain([0, d3.max(points, (point) => point.population)])
+      .range([0, MAX_RADIUS]);
+  }
+
+  function radiusOf(population, radius) {
+    return Math.max(radius(population), MIN_RADIUS);
+  }
+
+  function updateSizeLegend(legend, radius) {
+    const [, highest] = radius.domain();
+    const smallest = radius.invert(MIN_RADIUS) / ONE_MILLION;
+    const sizes = LEGEND_MILLIONS
+      .filter((millions) => millions > smallest && millions * ONE_MILLION <= highest)
+      .map((millions) => ({
+        size: radius(millions * ONE_MILLION), text: `${formatNumber(millions)} mio.`,
+      }));
+    const keys = [{ size: MIN_RADIUS, text: `do ${formatDecimal(smallest)} mio.` }, ...sizes];
+    const container = d3.select(legend);
+    container.selectAll("*").remove();
+    container.append("span").text("Površina kroga: povprečno število prebivalcev");
+    const items = container.selectAll("span.size-item")
+      .data(keys)
+      .join("span")
+      .attr("class", "size-item");
+    // One pixel more on every side for the edge of the circle.
+    items.append("svg")
+      .attr("class", "size-key")
+      .attr("width", ({ size }) => 2 * size + 2)
+      .attr("height", ({ size }) => 2 * size + 2)
+      .append("circle")
+      .attr("class", "point")
+      .attr("cx", ({ size }) => size + 1)
+      .attr("cy", ({ size }) => size + 1)
+      .attr("r", ({ size }) => size);
+    items.append("span").text(({ text }) => text);
   }
 
   // Also logarithmic, but of 1 + value, so that countries with 0 medals have a place.

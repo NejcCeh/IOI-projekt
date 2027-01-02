@@ -273,7 +273,9 @@
         total: sum(addUpMedals(known)),
         medalsPerMillion: medalsPerMillion(known),
         gdpPerCapita: average(known.map((entry) => entry.gdpPerCapita)),
+        population: average(known.map((entry) => entry.population)),
         gamesCount: participations.length,
+        gamesWithPopulation: participations.filter((entry) => entry.population !== null).length,
         gamesWithGdp: known.length,
       };
     });
