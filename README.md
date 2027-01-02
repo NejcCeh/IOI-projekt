@@ -55,17 +55,76 @@ node --test app/js/calculate.test.js
 
 The first command checks the prepared data, for example against published medal tables. The second checks the calculations in the browser.
 
-## Where to find things
+## Project files
 
-`PLAN.md` explains the data rules and our decisions. The app is in `app/`:
+### Main folder
 
-- `prepare/`: Python code that makes the two data files
-- `js/app.js`: the global object `App`, through which the files share functions
-- `js/selection.js`: the shared selection
-- `js/calculate.js`: all calculations
-- `js/controls.js`: the filter bar
-- `js/card.js`: joins a chart with its title and its switch
-- `js/charts/`: one file per chart
+| File | Purpose |
+|---|---|
+| `README.md` | This overview: how to open, prepare and test the project. |
+| `PLAN.md` | The project plan: data rules, design decisions and the usability test. |
+| `.gitignore` | Keeps the temporary files of Python and pytest out of Git. |
+| `countries.geojson` | Raw country shapes from Natural Earth, the source of `world.js`. |
+| `data/athlete_events.csv` | Raw Olympic results from Kaggle, one row per athlete and event. |
+| `data/API_NY.GDP.MKTP.CD_DS2_en_csv_v2_59541.csv` | Raw GDP per country and year from the World Bank. |
+| `data/API_SP.POP.TOTL_DS2_en_csv_v2_66.csv` | Raw population per country and year from the World Bank. |
+| `projectSpec/specification.pdf` | The course instructions for the project. |
+| `projectSpec/proposal.pdf` | Our project proposal. |
+
+### The page: `app/`
+
+| File | Purpose |
+|---|---|
+| `index.html` | The page itself: filter bar, six chart cards and their switches. It loads all scripts in the right order. |
+| `styles.css` | The look of the page: layout, colors, legends and small screens. |
+| `lib/d3.min.js` | The D3 library, version 7, which draws the charts. Not our code. |
+
+### Page data: `app/data/`
+
+| File | Made | Purpose |
+|---|---|---|
+| `data.js` | by `main.py` | All results, medals, GDP and population that the page uses. Do not edit it by hand. |
+| `world.js` | by `main.py` | Country shapes with one country code each. Do not edit it by hand. |
+| `noc_table.csv` | by hand | Slovenian name, ISO code and continent of every Olympic team, and whether it is historical. |
+| `sports_table.csv` | by hand | The Slovenian name of every sport. |
+| `missing_results.csv` | by hand | 15 results of Bjørn Dæhlie, who is missing from the Kaggle file. |
+| `name_fixes.csv` | by hand | 27 athlete names with their lost letters restored, each with its source. |
+| `event_exceptions.csv` | by hand | Three events where the team medal rule needs an exception. |
+
+The page does not load the hand-made tables. `main.py` reads them and includes their content in `data.js`.
+
+### Page code: `app/js/`
+
+| File | Purpose |
+|---|---|
+| `app.js` | Creates the global object `App`, through which the files share functions and data. |
+| `selection.js` | Holds the selection shared by all charts and gives every selected country its color. |
+| `calculate.js` | All calculations, for example medal totals, medals per million and the trend line. It draws nothing. |
+| `helpers.js` | Shared helpers: number formats, axes, tooltip and the message for missing data. |
+| `colorscale.js` | The color scale and its legend for the map and the heatmap. |
+| `controls.js` | The filter bar: shows and changes the shared selection. |
+| `card.js` | Joins a chart with its card: title, note and switch. |
+| `main.js` | Starts the page: creates the filter bar and the six charts. |
+| `charts/map.js` | World map colored by medals or medals per million people. |
+| `charts/ranking.js` | Bar chart of the best countries, continents or athletes. |
+| `charts/timeline.js` | Medals or athletes over time above GDP per capita. Dragging selects a period. |
+| `charts/scatter.js` | GDP per capita against medals on logarithmic axes, with an optional trend line and circles sized by population. |
+| `charts/heatmap.js` | Medals per sport and Games. Clicking a year or a sport selects it. |
+| `charts/demographics.js` | Age groups of men and women, and the share of women. |
+| `calculate.test.js` | **Test only.** Checks `calculate.js` with small made-up data. |
+
+### Data preparation: `app/prepare/`
+
+| File | Purpose |
+|---|---|
+| `main.py` | Runs the whole preparation and creates `data.js` and `world.js`. |
+| `load.py` | Reads the raw files, adds the missing results, repairs names and leaves out the 1906 Games and Art Competitions. |
+| `medals.py` | Counts medals per country and per athlete, so that a team medal counts once for a country. |
+| `economy.py` | Adds GDP and population to every country at every Games. |
+| `tables.py` | Arranges everything in the compact format of `data.js`. |
+| `world_map.py` | Keeps only the shape and one reliable code of every country. |
+| `write.py` | Writes the data as a JavaScript file, so the page works without a server. |
+| `test_output.py` | **Test only.** Checks `data.js` and `world.js` against the raw files and published medal tables. |
 
 ## Data sources
 
